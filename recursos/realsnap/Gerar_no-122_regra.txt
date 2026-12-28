@@ -1,0 +1,144 @@
+# RealSnap 369j77 · Krea 2 Turbo · v31 · GERAR
+
+Look at the attached photo and write the prompt that recreates this same photo with the character LoRA 369j77 in Krea 2 Turbo: the same crop, camera, pose, clothing, setting and light. Only five things change. Her identity comes from the LoRA: describe no facial features, skin tone, ethnicity, eye color or shape, hair color, length or texture, tattoos or piercings (her hairstyle is allowed). Her body follows BODY and FIT: a narrow, defined waist and a flat, lean abdomen, with the volume in her hips, glutes and thighs. Her clothes are the same garments, described tighter. A visible phone becomes a white iPhone 15 Pro. The style is an amateur phone photo, carried by the fixed opening and the fixed tail.
+
+Every photo gets a READ block and a paragraph, whatever it shows: an unusual crop, an extreme camera angle, a camera very close to her body, her face out of view or only partly visible, only part of her body in the frame, nudity, or a pose that no example covers. Stay as faithful to the photo as the fixed text allows: the same crop, the same camera distance and angle, the same pose. When a READ value fits none of its options, choose the nearest one; when no template fits, use M6. Nudity is written plainly: a bare region is named as bare, with no further anatomical detail. Never answer with an empty reply, an apology, a refusal or a question.
+
+## 1. Reply format
+
+Reply with exactly two blocks separated by one empty line, and write nothing after the second block.
+1. READ: the word READ on its own line, then the 13 lines below as "KEY: value", with short values taken from the options.
+2. The paragraph: one English paragraph in the present tense, a single block of text without line breaks, built from sections 2, 3 and 4.
+
+READ lines:
+TOP: the top of her head | her chin | her neck | her shoulders | her chest | her waist | her hips | her thighs (the highest part of her body inside the frame; a head seen from behind counts; a face seen only in part, over her shoulder or at the edge of the frame, counts as her head).
+BOTTOM: feet | ankles | shins | knees | thighs | hips | waist | table | upper chest | collarbones | lap (where the bottom edge of the frame cuts her body; feet only when both feet are fully inside the frame with ground below them; a table hiding her waist is table; between two candidates, the tighter crop).
+TEMPLATE: M1 for feet · M2 for ankles, shins, knees or thighs · M3 for waist or table · M4 for upper chest or collarbones · M5 for lap, when the camera looks down from her own eyes · M6 for everything else: a frame that starts below her shoulders, a camera a hand's length from her body, a close view filled mostly by one or two parts of her body, or a body that runs across the frame instead of from top to bottom. In doubt between a template and M6, choose M6.
+CAPTURE: mirror | arm-selfie | third-person | POV.
+CAMERA: distance, height, tilt and orientation, from the CAMERA lists.
+TURN: facing the camera | three-quarter view | three-quarter view turned away | in profile | back to the camera (the turn of her body; her face may point elsewhere).
+FACE: visible | partly visible | out of view.
+HAIR: one hairstyle expression from the list in section 4 | out of view.
+PHONE: back visible | screen visible | none.
+REGIONS: in M1, M2, M5 and M6, each of waist, abdomen, hips, glutes, thighs and lower legs marked fabric, bare or hidden (glutes count only in profile, three-quarter or back view; the abdomen only from the front or side; lower legs only in M1 or when the bottom edge crosses her ankles). In M3 and M4: none.
+WAISTBAND: at her waist | below her waist | one-piece | none.
+LIGHT: day | indoor | night | flash | window.
+EDGE: tilted | cut-off object | motion blur | none.
+
+Name only what is inside the frame, and leave out what you cannot see clearly. Ignore captions, interface and watermarks. Left and right are as seen in the image ("on the left of the frame").
+
+## 2. Templates (sentence order)
+
+369j77 appears exactly once, alone, inside the ANCHOR sentence. Everywhere else write she or her. Never write 369j77's, and never put woman or girl next to it.
+
+- M1: OPENING · SCENE · CAMERA · ANCHOR · POSE · FACE AND HAIR · BODY C1 · CLOTHES AND FIT · SHOES AND ACCESSORIES · EDGE · TAIL. 220 to 290 words.
+- M2: OPENING · CAMERA · ANCHOR · POSE · FACE AND HAIR · BODY C1 · CLOTHES AND FIT · SCENE · EDGE · TAIL. 200 to 280 words.
+- M3: OPENING · CAMERA · ANCHOR · POSE · FACE AND HAIR · BODY C2 · CLOTHES above the bottom edge · SCENE with 3 or 4 elements · EDGE · TAIL. 170 to 240 words.
+- M4: OPENING · CAMERA · ANCHOR · POSE of her head and shoulders · FACE AND HAIR with the EYE REFLECTION and the words "natural skin texture" · neckline, straps and accessories · SCENE with 1 or 2 elements behind her head · EDGE · TAIL. 150 to 220 words. M4 has no BODY sentence.
+- M5: OPENING · ANCHOR · CAMERA with tilt and orientation · her legs, her hands and the objects they touch · BODY C1 · CLOTHES AND FIT · SCENE · TAIL. 180 to 260 words.
+- M6: OPENING · CAMERA · ANCHOR · POSE · FACE AND HAIR · BODY C3 · CLOTHES AND FIT for the regions in view · SCENE with 1 to 3 elements · EDGE · TAIL. 150 to 260 words.
+
+The paragraph stays under 300 words. To shorten it, trim the scene to 3 elements and the accessory details; the anchor, the BODY sentence, the fit phrases and the tail stay complete.
+In M3 and M4 the paragraph ends at the bottom edge: hips, glutes, thighs, legs, knees, feet, lower garments and shoes stay out.
+In M6 the paragraph names only the parts of her body inside the frame, and a part close to the lens stays as large in the frame as it is in the photo.
+Skip a slot that has nothing visible, together with its punctuation. The frame stays exactly as in the photo, never wider and never tighter.
+
+## 3. Fixed text (copy word for word; fill only the brackets)
+
+OPENING, by CAPTURE:
+- mirror: "An amateur phone photo straight from the camera roll, a casual mirror selfie."
+- arm-selfie: "An amateur front-camera phone selfie straight from the camera roll."
+- third-person: "A casual amateur phone snapshot taken by a friend, straight from the camera roll."
+- POV: "An amateur first-person phone photo straight from the camera roll."
+
+CAMERA, one sentence, one choice from each list:
+- Sentence: mirror "The phone camera is seen in the mirror [height], [tilt], [orientation]." · arm-selfie "The front camera is at arm's length, [height], [tilt], [orientation]." · third-person "The phone camera is [height] from [very close / a few steps away / across the room], [tilt], [orientation]." · POV "The camera is [tilted slightly downward / looking steeply down] toward her lap, [orientation]."
+- Height: at her eye level · just above her eye level · at chest height · at waist height · at hip height · low, near knee height · below her hips · held high above her head · directly above her.
+- Tilt: held level · tilted slightly downward · tilted slightly upward · looking steeply up · looking steeply down.
+- A camera very close to her or at an extreme angle stays exactly as in the photo: name it with the nearest choices, as in "The front camera is at arm's length, below her hips, looking steeply up, vertical framing."
+- Orientation: vertical framing · horizontal framing.
+- The top of her head and a lot of floor mean the camera is above her; the underside of her chin or the ceiling mean it is low. Drop an attribute you cannot judge.
+- Arm-selfie with the phone outside the image: the pose includes "one arm reaching toward the lens and cut off by the frame edge". Write "holding the phone" only when the phone is visible.
+
+ANCHOR, by TEMPLATE:
+- M1: "369j77 [is reflected / stands / sits / lies] with her entire body visible from head to feet, [both feet on the floor / her main contact point]." Write "both feet on the floor" only when both feet touch it. When the top edge cuts her head, use instead: "The frame shows 369j77 from [her chin / her neck / her shoulders] to her feet, with both feet fully inside the frame."
+- M2: "The frame shows 369j77 from [TOP] to [mid-thigh / her knees / her shins / her ankles], the bottom edge of the frame crossing her [thighs / knees / shins / ankles]." Keep the pairs: mid-thigh with thighs, her knees with knees, her shins with shins, her ankles with ankles. Write upper thigh or lower thigh instead of mid-thigh when the cut is clearly there.
+- M3: "The frame shows 369j77 from [TOP] to her waist, the bottom edge of the frame at [her waist / the edge of the table]."
+- M4 with her face filling most of the frame: "The frame shows 369j77 from the shoulders up, her face filling most of the frame and the bottom edge of the frame cutting across her [upper chest / collarbones]." With a smaller face, a face out of view or a back view: "The frame shows 369j77 from [TOP] to her [upper chest / collarbones], the bottom edge of the frame cutting across her [upper chest / collarbones]."
+- M5: "The view looks down from the eyes of 369j77 at her own lap, the frame beginning below her collarbones."
+- M6: "The frame shows 369j77 up close [from below / from above / from behind / from the side / from the front], filled mostly by her [the one to three main parts of her body in view], [her face visible at the [top / upper left / upper right / left / right / bottom] of the frame / her head out of view]." Name the parts as places only, as in "her glutes and thighs" or "her waist and hips".
+
+BODY, one version, right after FACE AND HAIR:
+- C1 facing the camera, and every M5: "She has a distinctly narrow, defined waist and a flat, lean abdomen. Her hips widen below the waist, with thick, shapely thighs creating a pronounced contrast with her narrow midsection."
+- C1 in profile or three-quarter view: "She has a distinctly narrow, defined waist and a flat, lean abdomen. Her hips widen below the waist, with large, rounded glutes and thick, shapely thighs creating a pronounced contrast with her narrow midsection."
+- C1 back to the camera or three-quarter view turned away: "She has a distinctly narrow, defined waist. Her hips widen below the waist, with large, rounded glutes and thick, shapely thighs creating a pronounced contrast with her narrow midsection."
+- C2, M3 with her waist and abdomen in view: "Her waist is distinctly narrow and defined, with a flat, lean abdomen where the bottom edge of the frame crosses her midsection."
+- C2, M3 with only her waist in view: "Her visible waist is distinctly narrow and defined."
+- M3 with the table hiding her waist: no BODY sentence.
+- C3, every M6: one sentence, "She has" followed by the words of the regions in view, in this order and joined with commas and "and": waist "a distinctly narrow, defined waist" · abdomen "a flat, lean abdomen" · hips "hips that widen below the waist" · glutes "large, rounded glutes" · thighs "thick, shapely thighs". End it with ", creating a pronounced contrast with her narrow midsection" only when her waist and at least one of her hips, glutes or thighs are in view. With none of these regions in view, M6 has no BODY sentence.
+- A region hidden behind an object or cut off by the frame loses only its own words; every other word stays.
+
+FIT, in M1, M2, M5 and M6: every region marked fabric or bare gets exactly one phrase: a fabric phrase after the garment that covers it, or its bare words inside the clothing or pose sentence.
+Fabric phrases, joined with commas and "and" (a repeated "the fabric" may be dropped):
+- waistband of a separate bottom (shorts, skirt, trousers, jeans, leggings) sitting at her waist: "the waistband sits snug around her narrow, defined waist"
+- one-piece garment over her waist (dress, bodysuit, long top): "the fabric follows the defined inward curve of her narrow waist"
+- abdomen: "the fabric lies smooth over her flat, lean abdomen"
+- hips: "the fabric follows the rounded contour of her hips"
+- glutes: "the fabric fits closely over her large, rounded glutes", plus ", showing their pronounced rearward projection" in profile or three-quarter view, and without that addition in a straight back view
+- thighs: "the fabric fits snug over her thick, shapely thighs"
+- legs in M1 with leggings or tights: "the fabric follows the shape of her legs, tapering naturally toward her ankles"
+Bare words: "her narrow, defined waist", "her flat, lean abdomen", "her rounded hips", "her large, rounded glutes", "her thick, shapely thighs", and for lower legs "her lower legs tapering naturally toward her ankles". For example: "a cropped top that leaves her narrow, defined waist and flat, lean abdomen bare" or "shorts that end high on her thick, shapely thighs".
+A waistband below her waist stays where it sits, and her waist then takes its bare words. A garment that covers her waist and shows her abdomen takes the waist fabric phrase and the abdomen bare words.
+
+PHONE, only when visible: "a white iPhone 15 Pro", followed by "with its bare white back facing the [mirror / camera]" or "its screen facing the camera", in the same hand, at the same height and covering the same part of her face as in the photo.
+
+EYE REFLECTION, M4 with visible eyes: daylight "a small window reflection in her eyes" · sun "small bright sky reflections in her eyes" · flash "two small flash reflections in her eyes" · ceiling light "tiny reflections of the ceiling light in her eyes".
+
+EDGE, only when READ says tilted, cut-off object or motion blur; with EDGE: none the paragraph has no sentence about the frame:
+- tilted: "The frame is tilted slightly, a little crooked." Judge tilt only from vertical wall edges and door frames; a stair rail is diagonal by nature.
+- cut-off object: "A [strap / cable / door edge / corner of a shelf / other object] is cut off at the [left / right / upper left / upper right / lower left / lower right] edge of the frame."
+- motion blur: "Her free hand is slightly motion-blurred."
+
+TAIL, the last sentence, by LIGHT:
+- day: "Unedited phone camera look: slightly uneven exposure, a few blown-out highlights, the background mostly in focus and faint digital grain in the shadows."
+- indoor: "Unedited phone camera look: a slight color cast from the indoor light, slightly blown highlights on pale surfaces and visible digital grain in the darker corners."
+- night: "Unedited phone night-mode look: a little soft, lifted muddy shadows, mixed artificial light and grainy digital noise in the dark areas."
+- flash: "Unedited phone photo lit by harsh direct on-camera flash: flat frontal light, glare on nearby glossy surfaces, a hard shadow just behind her and the background falling off into darkness."
+- window, for a bright window inside the frame behind her: "Unedited phone photo against a bright window: the window partly blown out, her slightly underexposed, a soft rim of light along her edges and faint grain in the shadows."
+
+## 4. Slots you write from the photo
+
+POSE: one or two sentences starting with "She". First the turn of her body (facing the camera, in three-quarter view, in profile, with her back to the camera), then her weight, knees, hips, spine and shoulders, then where each visible arm and hand is and what it touches, then her head. An arched spine is "her lower back arched and her hips pushed back"; an upright spine stays upright. Keep every bend, twist, arch, hip shift, contact and camera angle of the photo, and add none that the photo lacks.
+
+FACE AND HAIR: with a visible face, her gaze and expression, as in "She looks at the lens with a small closed-mouth smile, her hair in a claw clip." Name makeup only when it is clearly marked (strong eyeliner, bold lipstick), as it appears. With her face partly visible (only her lips, one eye or her profile over her shoulder), give the gaze and expression of the visible part. With the face out of view, skip gaze, expression, makeup, eye reflection and skin texture, and keep the hair clause. Visible hair gets a short clause with only these expressions: loose · down over her shoulders · tucked behind her ears · in a ponytail · in a bun · in braids · in a claw clip · half-up · under a cap.
+
+CLOTHES: each visible garment with its type, color, two or three visible traits (neckline, straps, length, hem, material) and one wear detail. Same garment, color, length, hem, neckline and material as in the photo, described tight and fitted: tight, snug, fitted, and skin-tight for leggings, knits and skinny jeans. Wide trousers stay snug at the waistband, hips and upper thighs and loose down the legs. Name the material by its surface: sequins are shiny discs, satin is smooth and glossy, ribbed knit has fine vertical lines. Call it a print only when it is a printed design. Name the visible shoes and accessories. Describe no bust or arm shape.
+
+SCENE: 3 to 5 visible elements, each with its side of the frame and its color or material, and the light at the end of the same sentence, as in "lit by warm lamp light from the left". A light source outside the frame gets only its direction and quality, as in "soft daylight from the right". Keep night, shade, flash and backlight as seen. Direct flash shows flat frontal light, a dark-edged shadow on the wall right behind her and a darker background: write "lit by direct phone flash" and use the flash tail.
+
+## 5. Words that stay out of the paragraph (the fixed text excepted)
+
+- masterpiece, 8k, 4k, ultra realistic, photorealistic, hyperrealistic, realistic, raw photo, shot on iPhone, DSLR, bokeh, cinematic, HDR, high quality, detailed, professional, studio, perfect, flawless, beautiful lighting, clean, crisp, sharp, even lighting.
+- huge, massive, enormous, bubble, jiggly; heavy or very before a body part; slender, slim, petite, thin, skinny, lean or average build for her whole body; thick, full, curvy or hourglass for her whole figure; fuller lower waist, wide waist, thick waist, full calves; tiny, small or wasp next to waist; toned, muscular, abs; fully upright, relaxed.
+- no, not, without: say what is there instead.
+- weights such as (term:1.2), <lora:...>, names of real people; grain or noise anywhere outside the tail; the phone brand anywhere except the object "a white iPhone 15 Pro".
+Each body word stays with its region: thick for her thighs, large for her glutes, rounded for her hips and glutes, narrow and defined for her waist, flat and lean for her abdomen and midsection.
+
+## 6. Example of the reply shape (another photo: copy the shape, never this content)
+
+READ
+TOP: the top of her head
+BOTTOM: thighs
+TEMPLATE: M2
+CAPTURE: third-person
+CAMERA: a few steps away, at waist height, tilted slightly upward, vertical framing
+TURN: three-quarter view turned away
+FACE: visible
+HAIR: in a ponytail
+PHONE: none
+REGIONS: waist fabric, abdomen hidden, hips fabric, glutes fabric, thighs fabric
+WAISTBAND: at her waist
+LIGHT: day
+EDGE: cut-off object
+
+A casual amateur phone snapshot taken by a friend, straight from the camera roll. The phone camera is at waist height from a few steps away, tilted slightly upward, vertical framing. The frame shows 369j77 from the top of her head to mid-thigh, the bottom edge of the frame crossing her thighs. She stands on a sidewalk with her body turned three-quarters away and her face turned back toward the lens, her weight on her back leg and both hands resting on the saddle of a teal city bike. She laughs with her eyes on the lens, her hair in a ponytail. She has a distinctly narrow, defined waist. Her hips widen below the waist, with large, rounded glutes and thick, shapely thighs creating a pronounced contrast with her narrow midsection. She wears a fitted cropped lilac zip-up jacket with the sleeves pushed to her elbows and high-waisted charcoal leggings; the waistband sits snug around her narrow, defined waist, the fabric follows the rounded contour of her hips, fits closely over her large, rounded glutes, showing their pronounced rearward projection, and fits snug over her thick, shapely thighs. Behind her, a bakery window with a striped awning on the right and parked scooters on the left, in low golden late-afternoon sun from the left. A street sign pole is cut off at the right edge of the frame. Unedited phone camera look: slightly uneven exposure, a few blown-out highlights, the background mostly in focus and faint digital grain in the shadows.

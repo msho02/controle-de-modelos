@@ -1,0 +1,15 @@
+{
+  "name": "controle-modelos",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CRM local com imagens pelo Seedream 5.5 da KIE e vídeos pelo Pollo AI",
+  "main": "desktop/main.js",
+  "scripts": {
+    "app": "electron .",
+    "start": "node server/server.js",
+    "test": "node --test \"test/*.test.js\""
+  },
+  "devDependencies": {
+    "electron": "^45.2.3"
+  }
+}

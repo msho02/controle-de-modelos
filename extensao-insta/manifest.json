@@ -1,0 +1,36 @@
+{
+  "manifest_version": 3,
+  "name": "Controle de Modelos · Instagram e Pinterest",
+  "version": "1.2.3",
+  "description": "Manda fotos, vídeos e legendas do Instagram e Pinterest direto para o app Controle de Modelos.",
+  "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAjZRHgmqxrt1nUMZf/oLfPlOwOfD6F7PodralkwHzOmvb1zxBIGxYr13eAk1o850SnaNMXdQnY92VGZ7qnu78Z3zqqYJW8FCEqXLxjSVtWrLiOetZvrdRQ89Ijft9sPoIqMHAOhkr1JxN6RVGfSIg3UtRQGl0hVl8ug3ZQID/5CuZoG1+AzsdqEyXlm31ZzNMw+V/+Z6SVlXrB/P8nUfWc7XQdpQn9at3cO+nO97Y6cycnC2bxoaXxFSfo/0VEzAw9H9WZlaaCp34QN0YIBTbdTOWfSJ4pIetMzFlpY+a5/QJVS0/K3ThHWwBGHGbtJAOFyNHijP8UIkrpVrwXonZ2wIDAQAB",
+  "host_permissions": [
+    "https://www.instagram.com/*",
+    "https://*.cdninstagram.com/*",
+    "https://*.fbcdn.net/*",
+    "https://*.pinterest.com/*",
+    "https://*.pinimg.com/*",
+    "http://127.0.0.1:4877/*"
+  ],
+  "background": { "service_worker": "fundo.js" },
+  "content_scripts": [
+    {
+      "matches": ["https://www.instagram.com/*"],
+      "js": ["ig-dados.js", "interceptor.js"],
+      "world": "MAIN",
+      "run_at": "document_start"
+    },
+    {
+      "matches": ["https://www.instagram.com/*"],
+      "js": ["ig-dados.js", "conteudo.js"],
+      "css": ["painel.css"],
+      "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://*.pinterest.com/*"],
+      "js": ["pinterest.js"],
+      "css": ["painel.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}

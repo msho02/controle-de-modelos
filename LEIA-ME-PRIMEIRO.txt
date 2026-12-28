@@ -1,0 +1,26 @@
+CONTROLE DE MODELOS - PRIMEIROS PASSOS
+======================================
+
+Este app organiza modelos, calendário, biblioteca e vídeos. As fotos são geradas pelo Seedream 5.5 da KIE.ai; os vídeos usam o Pollo AI. Seus arquivos ficam na pasta "biblioteca".
+
+NO MAC
+
+1. Instale Node.js e, na pasta do projeto, rode `npm install`.
+2. Rode `npm run app` para abrir a janela do Controle de Modelos.
+   Para abrir no navegador, rode `npm start` e acesse http://127.0.0.1:4877.
+
+NO WINDOWS
+
+1. Extraia o ZIP numa pasta sua (não rode de dentro do ZIP).
+2. Dê dois cliques em `instalar.bat` e depois abra o atalho "Controle de Modelos".
+
+CONFIGURAR O APP
+
+1. Cadastre as modelos em Ajustes > Modelos.
+2. Em Ajustes > KIE.ai, cole sua API key e use "Conferir saldo".
+3. Para gerar vídeos, conecte sua conta do Pollo AI em Ajustes > Pollo, associe cada vídeo a uma modelo e adicione fotos de referência dela. Na aba Vídeos, use "Iniciar fila" para estimar e enviar os vídeos juntos.
+4. Configure Telegram e calendário se quiser usar esses recursos; os passos aparecem nas telas de Ajustes.
+
+Para usar a mesma biblioteca no Mac e no Windows, mantenha o app e a pasta "biblioteca" no Windows e acesse essa instância pelo Tailscale Serve. O guia completo está no README.md.
+
+Faça backup da pasta "biblioteca" de tempos em tempos. Ela contém os arquivos e configurações da sua operação.

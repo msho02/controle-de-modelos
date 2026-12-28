@@ -1,0 +1,393 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Pollo (simulado)</title>
+<style>
+  body { font-family: sans-serif; margin: 24px; }
+  .linha { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  .editor { min-height: 60px; min-width: 420px; border: 1px solid #999; padding: 8px; border-radius: 6px; }
+  [role=button] { cursor: pointer; border: 1px solid #999; padding: 4px 8px; border-radius: 4px; }
+  .lista, .painel { background: #fff; border: 1px solid #666; padding: 8px; display: flex; flex-direction: column; gap: 4px; }
+  .painel { position: fixed; top: 80px; left: 80px; width: 360px; }
+  /* Escondido, mas continua no DOM: o piloto ainda acha a faixa nele. */
+  .painel[hidden] { display: none; }
+  #envio { display: flex; gap: 8px; align-items: center; }
+  .biblioteca { position: fixed; top: 60px; left: 300px; width: 560px; background: #fff; border: 1px solid #333; padding: 16px; }
+  .grade { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  [data-testid=asset-picker-card] { border: 2px solid transparent; cursor: pointer; }
+  [data-testid=asset-picker-card][data-selected=true] { border-color: #06c; }
+  [data-media-chip] { background: #def; border-radius: 4px; padding: 0 4px; }
+  [data-slot=prompt-submit][aria-disabled=true] { opacity: 0.5; }
+  #avisos li { background: #fee; margin: 4px 0; padding: 4px; }
+</style>
+</head>
+<body>
+<div class="linha">
+  <button id="modo" aria-haspopup="dialog">Image to Video</button>
+  <button id="modelo" class="group/model" aria-haspopup="dialog">Pollo 3.0</button>
+  <div id="som" role="button" aria-pressed="true">On</div>
+  <div id="ajustes" role="button" aria-haspopup="dialog" aria-expanded="false">16:9 / 5s / 480p / 2</div>
+</div>
+<div class="linha">
+  <button aria-label="Add Reference">+ Reference</button>
+  <!-- Cartão de modelo fora do compositor: clicar leva para /pegadinha. O piloto não deve clicar nele. -->
+  <button type="button" id="cartao-modelo">Wan 3.0</button>
+</div>
+<div class="linha">
+  <div contenteditable="true" class="tiptap ProseMirror editor" id="editor"></div>
+  <div aria-label="Prompt" class="tiptap ProseMirror" contenteditable="true" style="display:none"></div>
+  <!-- O custo fica num irmão do botão, dentro do mesmo pai (como no site). -->
+  <div id="envio">
+    <button data-slot="prompt-submit" aria-disabled="true" id="enviar">Generate</button>
+    <span id="custo"></span>
+  </div>
+</div>
+<section aria-label="Notifications" role="region" id="avisos"><ol></ol></section>
+
+<script>
+(() => {
+  // Imagem 1x1 para os cartões e as opções com imagem.
+  const GIF = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  const MODOS = ['Reference to Video', 'Image to Video'];
+  const MODELOS = [['Wan 3.0', 'wan-v3-0'], ['Wan 3.0 Prime', 'wan-v3-0-prime'], ['Seedance 2.5', 'seedance-v2-5']];
+  const FORMATOS = ['Auto', '16:9', '9:16', '4:3', '3:4', '1:1'];
+  const RESOLUCOES = ['480p', '720p', '1080p'];
+  const QUANTIDADES = ['1', '2', '3', '4'];
+  const LIMITE = { image: 10, video: 5 };
+  const CUSTO = 18;
+
+  const estado = {
+    modo: 'Image to Video',
+    modelo: { nome: 'Pollo 3.0', codigo: 'pollo-v3-0' },
+    som: true,
+    formato: '16:9',
+    duracao: 5,
+    resolucao: '480p',
+    quantidade: 2,
+  };
+  const $ = (s) => document.querySelector(s);
+  const editor = $('#editor');
+  const enviarBotao = $('#enviar');
+  let listaAberta = null;
+  let painel = null;
+  let faixa = null;
+  let dialogo = null;
+  let entrada = null;
+  let grade = null;
+  let rodape = null;
+  let botaoSelecionar = null;
+  let subindo = null;
+  let pendentes = 0;
+  let contadorMidia = 0;
+  // Mais novos primeiro, como a biblioteca real.
+  const biblioteca = [];
+  // Ids dos itens marcados, na ordem da marcação.
+  let selecionados = [];
+
+  function renderizar() {
+    $('#modo').textContent = estado.modo;
+    $('#modelo').textContent = estado.modelo.nome;
+    $('#som').textContent = estado.som ? 'On' : 'Off';
+    $('#som').setAttribute('aria-pressed', String(estado.som));
+    $('#ajustes').textContent = `${estado.formato} / ${estado.duracao}s / ${estado.resolucao} / ${estado.quantidade}`;
+  }
+
+  function fecharLista() {
+    listaAberta?.remove();
+    listaAberta = null;
+  }
+
+  // Lista logo depois do gatilho. Só existe enquanto aberta, como no site.
+  function abrirLista(gatilho, opcoes, aoEscolher) {
+    fecharLista();
+    const lista = document.createElement('div');
+    lista.className = 'lista';
+    lista.setAttribute('role', 'dialog');
+    for (const { texto, valor, alt } of opcoes) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      if (alt) {
+        const img = document.createElement('img');
+        img.alt = alt;
+        img.src = GIF;
+        img.width = 16;
+        img.height = 16;
+        b.appendChild(img);
+      }
+      const s = document.createElement('span');
+      s.textContent = texto;
+      b.appendChild(s);
+      b.onclick = () => {
+        fecharLista();
+        aoEscolher(valor);
+      };
+      lista.appendChild(b);
+    }
+    gatilho.after(lista);
+    listaAberta = lista;
+  }
+
+  $('#modo').onclick = () => abrirLista($('#modo'), MODOS.map((m) => ({ texto: m, valor: m })), (v) => {
+    estado.modo = v;
+    renderizar();
+  });
+  $('#modelo').onclick = () => abrirLista($('#modelo'), MODELOS.map(([nome, codigo]) => ({ texto: nome, valor: { nome, codigo }, alt: codigo })), (v) => {
+    estado.modelo = v;
+    renderizar();
+  });
+  $('#som').onclick = () => {
+    estado.som = !estado.som;
+    renderizar();
+  };
+
+  function definirDuracao(valor) {
+    estado.duracao = valor;
+    if (faixa) {
+      faixa.value = String(valor);
+      faixa.setAttribute('aria-valuenow', String(valor));
+    }
+    renderizar();
+  }
+
+  function secao(titulo, itens, aoEscolher) {
+    const div = document.createElement('div');
+    const p = document.createElement('p');
+    p.textContent = titulo;
+    div.appendChild(p);
+    for (const item of itens) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      const s = document.createElement('span');
+      s.textContent = item;
+      b.appendChild(s);
+      b.onclick = () => aoEscolher(item);
+      div.appendChild(b);
+    }
+    return div;
+  }
+
+  // Criado uma vez, no começo: fica no DOM escondido quando fechado.
+  function criarPainel() {
+    painel = document.createElement('div');
+    painel.hidden = true;
+    painel.setAttribute('role', 'dialog');
+    painel.className = 'painel';
+    faixa = document.createElement('input');
+    faixa.type = 'range';
+    faixa.min = '2';
+    faixa.max = '30';
+    faixa.step = '1';
+    faixa.value = String(estado.duracao);
+    faixa.setAttribute('aria-valuenow', String(estado.duracao));
+    // Como o site: as setas mudam a duração em um passo por tecla.
+    faixa.addEventListener('keydown', (e) => {
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      const novo = Math.min(30, Math.max(2, estado.duracao + (e.key === 'ArrowRight' ? 1 : -1)));
+      definirDuracao(novo);
+    });
+    const duracaoRotulo = document.createElement('p');
+    duracaoRotulo.textContent = 'Duração (s)';
+    painel.append(
+      secao('Aspect Ratio', FORMATOS, (v) => { estado.formato = v; renderizar(); }),
+      duracaoRotulo,
+      faixa,
+      secao('Resolution', RESOLUCOES, (v) => { estado.resolucao = v; renderizar(); }),
+      secao('Output Number', QUANTIDADES, (v) => { estado.quantidade = Number(v); renderizar(); }),
+    );
+    document.body.appendChild(painel);
+  }
+  criarPainel();
+
+  function abrirPainel() {
+    fecharLista();
+    faixa.value = String(estado.duracao);
+    faixa.setAttribute('aria-valuenow', String(estado.duracao));
+    painel.hidden = false;
+    $('#ajustes').setAttribute('aria-expanded', 'true');
+  }
+
+  // Como o site: Escape não fecha; um pointerdown fora do painel e do botão fecha.
+  function fecharPainel() {
+    painel.hidden = true;
+    $('#ajustes').setAttribute('aria-expanded', 'false');
+  }
+  $('#ajustes').onclick = () => (painel.hidden ? abrirPainel() : fecharPainel());
+  document.addEventListener('pointerdown', (e) => {
+    if (painel.hidden || painel.contains(e.target) || $('#ajustes').contains(e.target)) return;
+    fecharPainel();
+  });
+
+  function fecharBiblioteca() {
+    dialogo?.remove();
+    dialogo = null;
+    selecionados = [];
+  }
+
+  function cartao(item) {
+    const c = document.createElement('div');
+    c.setAttribute('data-testid', 'asset-picker-card');
+    c.setAttribute('data-asset-url', item.url);
+    if (selecionados.includes(item.id)) c.setAttribute('data-selected', 'true');
+    const img = document.createElement('img');
+    img.alt = item.nome;
+    img.src = GIF;
+    img.width = 90;
+    img.height = 90;
+    c.appendChild(img);
+    c.onclick = () => {
+      selecionados = selecionados.includes(item.id)
+        ? selecionados.filter((x) => x !== item.id)
+        : [...selecionados, item.id];
+      desenharBiblioteca();
+    };
+    return c;
+  }
+
+  function desenharBiblioteca() {
+    if (!dialogo) return;
+    // "Uploading" só aparece enquanto há arquivo subindo.
+    if (pendentes) {
+      if (!subindo.isConnected) dialogo.insertBefore(subindo, grade);
+      subindo.textContent = 'Uploading…';
+    } else {
+      subindo.remove();
+    }
+    grade.replaceChildren(...biblioteca.map(cartao));
+    const contar = (tipo) => selecionados.filter((id) => biblioteca.find((i) => i.id === id)?.tipo === tipo).length;
+    rodape.textContent = `Images (${contar('image')}/${LIMITE.image})   Videos (${contar('video')}/${LIMITE.video})`;
+    botaoSelecionar.textContent = `Select (${selecionados.length}/20)`;
+  }
+
+  function abrirBiblioteca() {
+    if (dialogo) return;
+    fecharLista();
+    dialogo = document.createElement('div');
+    dialogo.setAttribute('role', 'dialog');
+    dialogo.className = 'biblioteca';
+    const titulo = document.createElement('h2');
+    titulo.textContent = 'Upload Media';
+    entrada = document.createElement('input');
+    entrada.type = 'file';
+    entrada.multiple = true;
+    entrada.accept = 'image/*,video/*';
+    entrada.onchange = enviarArquivos;
+    subindo = document.createElement('p');
+    grade = document.createElement('div');
+    grade.className = 'grade';
+    rodape = document.createElement('footer');
+    botaoSelecionar = document.createElement('button');
+    botaoSelecionar.type = 'button';
+    botaoSelecionar.onclick = selecionarMarcados;
+    const fechar = document.createElement('button');
+    fechar.type = 'button';
+    fechar.textContent = 'Close';
+    fechar.onclick = fecharBiblioteca;
+    dialogo.append(titulo, entrada, grade, rodape, botaoSelecionar, fechar);
+    document.body.appendChild(dialogo);
+    desenharBiblioteca();
+  }
+  $('[aria-label="Add Reference"]').onclick = abrirBiblioteca;
+
+  // Sobe cada arquivo; o cartão aparece no topo quando termina, sem marca.
+  async function enviarArquivos() {
+    const arquivos = [...entrada.files];
+    entrada.value = '';
+    pendentes += arquivos.length;
+    desenharBiblioteca();
+    for (const arquivo of arquivos) {
+      const r = await fetch('/upload', {
+        method: 'POST',
+        headers: { 'x-nome': encodeURIComponent(arquivo.name) },
+        body: await arquivo.arrayBuffer(),
+      });
+      const dados = await r.json();
+      pendentes--;
+      biblioteca.unshift({
+        id: `m${++contadorMidia}`,
+        nome: arquivo.name,
+        url: dados.url,
+        tipo: VIDEO_RE.test(arquivo.name) ? 'video' : 'image',
+      });
+      desenharBiblioteca();
+    }
+  }
+  const VIDEO_RE = /\.(mp4|mov|webm)$/i;
+
+  // Confirmar põe uma etiqueta por referência no editor, na ordem da marcação.
+  function selecionarMarcados() {
+    if (!selecionados.length) return;
+    for (const id of selecionados) {
+      const item = biblioteca.find((i) => i.id === id);
+      const chip = document.createElement('span');
+      chip.setAttribute('data-media-chip', '');
+      chip.setAttribute('data-media-type', item.tipo);
+      chip.setAttribute('contenteditable', 'false');
+      chip.textContent = `@${item.nome}`;
+      editor.append(chip, ' ');
+    }
+    fecharBiblioteca();
+    atualizarEnvio();
+  }
+
+  function atualizarEnvio() {
+    const refs = editor.querySelectorAll('[data-media-chip]').length;
+    enviarBotao.setAttribute('aria-disabled', String(refs === 0));
+    $('#custo').textContent = refs ? String(CUSTO) : '';
+  }
+
+  // Cartão de modelo solto na página: quem clicar nele vai para a pegadinha.
+  $('#cartao-modelo').onclick = () => { location.href = '/pegadinha'; };
+  editor.addEventListener('input', atualizarEnvio);
+
+  // As etiquetas viram [@nome] no texto que vai ao servidor.
+  function textoDoPrompt(no) {
+    if (no.nodeType === Node.TEXT_NODE) return no.textContent;
+    if (no.hasAttribute && no.hasAttribute('data-media-chip')) return `[${no.textContent}]`;
+    return [...no.childNodes].map(textoDoPrompt).join('');
+  }
+
+  function aviso(texto) {
+    const li = document.createElement('li');
+    const s = document.createElement('span');
+    s.textContent = texto;
+    li.appendChild(s);
+    $('#avisos ol').appendChild(li);
+  }
+
+  enviarBotao.onclick = async () => {
+    if (enviarBotao.getAttribute('aria-disabled') === 'true') return;
+    const refs = [...editor.querySelectorAll('[data-media-chip]')].map((c, i) => ({
+      type: c.dataset.mediaType,
+      name: c.textContent.replace(/^@/, ''),
+      order: i + 1,
+    }));
+    const corpo = {
+      modo: estado.modo,
+      modelo: estado.modelo.codigo,
+      audio: estado.som,
+      formato: estado.formato === 'Auto' ? 'adaptive' : estado.formato,
+      duracao: estado.duracao,
+      resolucao: estado.resolucao,
+      quantidade: estado.quantidade,
+      prompt: textoDoPrompt(editor).trim(),
+      refs,
+    };
+    const r = await fetch('/api/criar', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(corpo) });
+    const dados = await r.json().catch(() => ({}));
+    if (dados.erro) aviso(dados.erro);
+  };
+
+  // Pelo endereço /create?target=reference-to-video&modelName=<código>: modo e modelo já vêm escolhidos.
+  const parametros = new URLSearchParams(location.search);
+  const modeloDaUrl = MODELOS.find(([, codigo]) => codigo === parametros.get('modelName'));
+  if (modeloDaUrl) estado.modelo = { nome: modeloDaUrl[0], codigo: modeloDaUrl[1] };
+  if (parametros.get('target') === 'reference-to-video') estado.modo = 'Reference to Video';
+
+  renderizar();
+  atualizarEnvio();
+})();
+</script>
+</body>
+</html>

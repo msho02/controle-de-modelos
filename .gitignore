@@ -1,0 +1,18 @@
+# Dados do usuário: fotos, vídeos, token do bot e segredos da nuvem. Nunca entram no histórico.
+biblioteca/
+
+# Baixado pelo npm e arquivos de trabalho
+node_modules/
+/.backup-before-mac-update-*/
+/.incoming-update-*/
+.DS_Store
+Thumbs.db
+.env
+.env.*
+!.env.example
+nuvem/.wrangler/
+.claude/settings.local.json
+*.tmp
+.tmp/
+nuvem/wrangler.toml
+testes-fotos/
