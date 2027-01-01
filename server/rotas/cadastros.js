@@ -149,6 +149,7 @@ function rotasCadastros({ modelos, grupos, itens, originais, realsnap, ideias, c
       if (opcoes.formato !== undefined && !['auto', '9:16', '2:3', '3:4', '1:1', '4:3', '3:2', '16:9'].includes(opcoes.formato)) throw erro('Formato de imagem inválido.');
       if (opcoes.resolucao !== undefined && !['1K', '1.5K', '2K'].includes(opcoes.resolucao)) throw erro('Resolução de imagem inválida.');
       let enfileirados = 0;
+      if (opcoes.gerador !== undefined && !['seedream', 'gpt-image'].includes(opcoes.gerador)) throw erro('Escolha Seedream 5.5 ou GPT Image.');
       for (const m of comSheet) {
         enfileirados += realsnap.adicionar({
           modeloId: m.id,
@@ -157,6 +158,7 @@ function rotasCadastros({ modelos, grupos, itens, originais, realsnap, ideias, c
           quantas: opcoes.quantas,
           formato: opcoes.formato,
           resolucao: opcoes.resolucao,
+          gerador: opcoes.gerador,
           formatos: Array.isArray(formatos) ? formatos : [],
           gerarSozinho: true,
           soGuardar: false,
@@ -167,8 +169,8 @@ function rotasCadastros({ modelos, grupos, itens, originais, realsnap, ideias, c
     'POST /api/realsnap/lote/item': async ({ req }) => realsnap.acao(await lerCorpo(req)),
     // Gera de uma vez os prontos da modelo no modo escolhido ('duas', 'unica' ou 'ambos'); `ids` limita a escolha.
     'POST /api/realsnap/lote/gerar': async ({ req }) => {
-      const { modeloId, modo, ids } = await lerCorpo(req);
-      return realsnap.gerarProntos({ modeloId, modo, ids });
+      const { modeloId, modo, ids, gerador } = await lerCorpo(req);
+      return realsnap.gerarProntos({ modeloId, modo, ids, gerador });
     },
     'POST /api/realsnap/lote/limpar': async ({ req }) => ({ removidos: realsnap.limpar(await lerCorpo(req)) }),
     // Ideias salvas: as fotos com o prompt pronto. Fazer põe as escolhidas na fila da modelo (com o Sheet dela).

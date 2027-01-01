@@ -67,7 +67,7 @@ function mudarEtapa(c, texto) {
 
 // urlDaFoto(id, foto, versao): endereço da foto para a tela (a camada de rotas monta; a versão evita cache antigo).
 // gerarImagem: o Seedream 5.5 da KIE, que recebe a foto base e a identidade da modelo. caminhosIdentidade(modeloId): as fotos da identidade (o Sheet), ou lista vazia.
-function criarCarrosseis(pasta, { abrirCodex = abrirCodexImagem, urlDaFoto = () => null, vagas = criarVagasCodex({ limitePadrao: 1 }),
+function criarCarrosseis(pasta, { abrirCodex = abrirCodexImagem, abrirCodexGpt = abrirCodexImagem, urlDaFoto = () => null, vagas = criarVagasCodex({ limitePadrao: 1 }),
   gerarImagem, caminhosIdentidade = async () => [], lixeira = async () => { throw erro('A Lixeira do Windows não está disponível.'); } } = {}) {
   fs.mkdirSync(pasta, { recursive: true });
   const itens = new Map();
@@ -139,7 +139,7 @@ function criarCarrosseis(pasta, { abrirCodex = abrirCodexImagem, urlDaFoto = () 
   function publico(c) {
     const posicaoFila = vagas.posicao('carrossel', c.id);
     return {
-      id: c.id, modeloId: c.modeloId, modelo: c.modelo, criadoEm: c.criadoEm, quantidade: c.quantidade, jeito: c.jeito ?? 'foto',
+      id: c.id, modeloId: c.modeloId, modelo: c.modelo, criadoEm: c.criadoEm, quantidade: c.quantidade, jeito: c.jeito ?? 'foto', motor: c.motor ?? 'seedream',
       status: c.status, erro: c.erro ?? '', ordem: [...c.ordem], base: { ...c.base, url: urlDaFoto(c.id, 'base') },
       fotos: c.fotos.map((f) => ({ id: f.id, url: urlDaFoto(c.id, f.id, f.versao), prompt: f.prompt ?? '', mudanca: f.mudanca ?? '', segundos: f.segundos ?? null })),
       etapa: c.etapa ?? '', etapaDesde: c.etapaDesde ?? '', detalhe: c.detalhe ?? '',
@@ -147,9 +147,10 @@ function criarCarrosseis(pasta, { abrirCodex = abrirCodexImagem, urlDaFoto = () 
     };
   }
 
-  async function criar({ base, modelo, quantidade, jeito = 'foto' }) {
+  async function criar({ base, modelo, quantidade, jeito = 'foto', motor = 'seedream' }) {
     if (!Number.isInteger(quantidade) || quantidade < 3 || quantidade > 5) throw erro('Escolha de 3 a 5 fotos.');
     if (jeito !== 'foto' && jeito !== 'sheet') throw erro('Escolha Sheet + foto ou Só Sheet.');
+    if (!['seedream', 'gpt-image'].includes(motor)) throw erro('Escolha Seedream ou GPT Image.');
     const chave = `${base.taskId}\u0000${base.nome}`;
     // Clique duplo: a checagem acontece antes dos awaits, então a base fica marcada "em criação" até terminar.
     if (daBase(base.taskId, base.nome) || emCriacao.has(chave)) throw erro('Esta foto já tem um carrossel.', 409);
@@ -158,7 +159,7 @@ function criarCarrosseis(pasta, { abrirCodex = abrirCodexImagem, urlDaFoto = () 
       // A foto original entra como capa; as fotos novas vão sendo somadas atrás dela.
       const c = {
         id: randomUUID(), base: { taskId: base.taskId, nome: base.nome }, modeloId: modelo.id, modelo: modelo.nome,
-        quantidade, jeito, criadoEm: new Date().toISOString(), motor: 'seedream',
+        quantidade, jeito, criadoEm: new Date().toISOString(), motor,
         status: 'rascunho', fotos: [], ordem: ['base'],
       };
       await fsp.mkdir(dir(c));
@@ -233,12 +234,33 @@ function criarCarrosseis(pasta, { abrirCodex = abrirCodexImagem, urlDaFoto = () 
       ativo.trabalho.catch((e) => console.error('Carrossel:', e.message));
     }
 
+    async function gerarComGpt({ imagens, prompt, formato, signal, aoPasso }) {
+      const etapas = { enviando: 'Enviando referências ao GPT Image', desenhando: 'Gerando com GPT Image', recebida: 'Salvando foto' };
+      let sessao;
+      try {
+        sessao = await abrirCodexGpt({ signal, somenteImagem: true, aoEvento: (etapa) => {
+          if (etapas[etapa]) aoPasso(etapas[etapa]);
+        } });
+        const dados = await sessao.gerar({ anexos: imagens,
+          prompt: `${prompt}\n\nGenerate one photograph with a ${formato} aspect ratio.`,
+        });
+        return { dados };
+      } catch (e) {
+        e.semRepetir = true;
+        throw e;
+      } finally {
+        sessao?.fechar();
+      }
+    }
+
     async function gerar(signal, restantes) {
+      const gerador = c.motor === 'gpt-image' ? gerarComGpt : gerarImagem;
+      const nomeMotor = c.motor === 'gpt-image' ? 'GPT Image' : 'Seedream';
       // Plano antigo (dos quadros, de antes do modelador novo) não serve mais: replaneja no formato de fotos.
       if (c.plano && !c.plano.fotos) delete c.plano;
       let codex;
       try {
-        // O Codex só planeja agora (as fotos vão ao Seedream): o aviso dele vira o texto do passo atual.
+        // O Codex planeja as fotos: o aviso dele vira o texto do passo atual.
         const aoEvento = (nome) => {
           if (c.status === 'gerando' && nome === 'enviando') detalhe(c, 'O Codex está planejando as fotos');
         };
@@ -278,7 +300,7 @@ function criarCarrosseis(pasta, { abrirCodex = abrirCodexImagem, urlDaFoto = () 
           c.plano = plano;
           registrar(c, `Plano das fotos pronto (${segundosDesde(inicioPlano)}s)`);
           salvar(c);
-          // O Codex só serve para planejar: fecha logo, sem esperar as fotos.
+          // Fecha a sessão de planejamento antes de gerar as fotos.
           codex.fechar();
           codex = undefined;
         }
@@ -299,7 +321,7 @@ function criarCarrosseis(pasta, { abrirCodex = abrirCodexImagem, urlDaFoto = () 
           const prompt = promptDaFoto(c, idFoto, n);
           try {
             const inicioFoto = Date.now();
-            const { dados } = await tentar(() => gerarImagem({
+            const { dados } = await tentar(() => gerador({
               imagens: soSheet ? [...identidade] : [arquivo(c, 'cena.jpg'), ...identidade], prompt, formato: '3:4', nome: `Carrossel ${c.modelo} ${idFoto}`, signal,
               aoPasso: (texto) => detalhe(c, texto),
             }));
@@ -319,7 +341,7 @@ function criarCarrosseis(pasta, { abrirCodex = abrirCodexImagem, urlDaFoto = () 
           } catch (e) {
             // Bloqueio de conteúdo numa foto não para o conjunto: segue para as próximas e pausa no fim.
             if (signal.aborted || !/bloqueou/i.test(e.message)) throw e;
-            registrar(c, `Foto ${idFoto} bloqueada pelo Seedream`);
+            registrar(c, `Foto ${idFoto} bloqueada pelo ${nomeMotor}`);
             bloqueadas.push(idFoto);
             salvar(c);
           }
@@ -329,7 +351,7 @@ function criarCarrosseis(pasta, { abrirCodex = abrirCodexImagem, urlDaFoto = () 
             ? `a foto ${bloqueadas[0]}`
             : `as fotos ${bloqueadas.slice(0, -1).join(', ')} e ${bloqueadas[bloqueadas.length - 1]}`;
           c.status = 'pausado';
-          c.erro = `O Seedream bloqueou ${lista}. Toque em Continuar para tentar de novo ou aprove sem ela(s).`;
+          c.erro = `O ${nomeMotor} bloqueou ${lista}. Toque em Continuar para tentar de novo ou aprove sem ela(s).`;
         } else {
           c.status = 'revisar';
           registrar(c, `Terminou: ${c.fotos.length} fotos para revisar`);

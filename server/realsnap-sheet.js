@@ -10,6 +10,8 @@ const codex = require('./codex');
 const claude = require('./claude');
 const ffmpeg = require('./ffmpeg');
 const { criarVagasCodex, PARADA_DE_CONTA } = require('./codex-vagas');
+const { abrirCodexImagem } = require('./codex-imagem');
+const { ARQUIVO_PROMPT, CELULAR_PADRAO } = require('./modelador-imagem');
 const { extensaoDaFoto, formatoDaFoto, rotuloImagens, fraseDoCabelo, LUZ_COM_GUIA, LUZ_SEM_GUIA, FECHO_SHEET_FOTO } = require('./pollo-imagem');
 const { prefixoGerar } = require('./cena-fixa');
 const { ehFoto } = require('./public/destinos');
@@ -17,7 +19,6 @@ const { erro, lerJson, gravarJson } = require('./base');
 
 // Os prompts que quem lê segue são os .md de server/prompts (lidos na hora). Foto e ideia: o v41. Mesmo lugar: o modelador do lugar (a foto do lugar + o pedido do dia).
 const PASTA_PROMPTS = path.join(__dirname, 'prompts');
-const ARQUIVO_PROMPT = path.join(PASTA_PROMPTS, 'RealSnap_v41_Seedream.md');
 const ARQUIVO_PROMPT_LUGAR = path.join(PASTA_PROMPTS, 'RealSnap_MesmoLugar.md');
 // Mesmo lugar: até 6 fotos por lugar, nome de até 60 letras, de 1 a 14 dias por pedido e ideia de até 300.
 const MAX_FUNDOS = 6;
@@ -57,6 +58,11 @@ const MODOS_GERAR = ['duas', 'unica', 'ambos'];
 const MSG_MODO_GERAR = 'O modo precisa ser Sheet + foto, Só Sheet ou As duas.';
 // Formato da tela: 'auto' (ou nada) sai da foto; os outros são os de FORMATOS. Qualidade do Seedream: 1K se não vier.
 const RESOLUCOES = ['1K', '1.5K', '2K'];
+const GERADORES = ['seedream', 'gpt-image'];
+const ROTULO_GERADOR = { seedream: 'Seedream 5.5', 'gpt-image': 'GPT Image' };
+const conferirGerador = (gerador) => {
+  if (!GERADORES.includes(gerador)) throw erro('Escolha Seedream 5.5 ou GPT Image.');
+};
 const MSG_FORMATO = 'Escolha o formato automático ou um destes: 9:16, 3:4, 1:1, 16:9, 2:3, 3:2 ou 4:3.';
 const MSG_RESOLUCAO = 'Escolha a qualidade 1K, 1.5K ou 2K.';
 // Modo de um item. Os itens antigos (sem `modo`) são 'duas' se têm foto de referência, e 'colado' se não.
@@ -100,15 +106,17 @@ function limparPromptColado(texto) {
 // numa pasta temporária, apagada no fim) vai com o RealSnap_v41_Seedream.md. Com `ideia`, não vai imagem: o texto vai com o
 // RealSnap_v41_Seedream.md e o leitor cria a cena a partir do texto em português. Com `lugar` ({ cena, pedido }), a foto do
 // lugar vai com o RealSnap_MesmoLugar.md e o pedido do dia (IDEIA, COR, POSE e BORDA).
-function criarEscritor({ arquivoPrompt = ARQUIVO_PROMPT, arquivoPromptIdeia = ARQUIVO_PROMPT, arquivoPromptLugar = ARQUIVO_PROMPT_LUGAR, leitorDe = () => 'codex' } = {}) {
+function criarEscritor({ arquivoPrompt = ARQUIVO_PROMPT, arquivoPromptIdeia = ARQUIVO_PROMPT, arquivoPromptLugar = ARQUIVO_PROMPT_LUGAR, leitorDe = () => 'codex', modeladorDe = () => null } = {}) {
   return async function escrever({ referencia = null, ideia = null, lugar = null } = {}, { leitor = leitorDe() } = {}) {
     // O Codex recebe o esforço baixo; o Claude só a foto e o pedido.
     const escrevendoCom = (opcoes) => (leitor === 'claude' ? claude.exec(opcoes) : codex.exec({ ...opcoes, esforco: 'low' }));
+    const personalizado = lugar ? null : modeladorDe();
+    const instrucoesPersonalizadas = personalizado ? `${personalizado}\n\n${CELULAR_PADRAO}\n\nResponda com o prompt final em um único bloco de código entre três crases, seguido de um resumo com a linha Proporção: 9:16, 2:3, 3:4, 1:1, 4:3, 3:2 ou 16:9, conforme a cena.` : null;
     if (ideia !== null) {
-      const instrucoes = (await fsp.readFile(arquivoPromptIdeia, 'utf8')).trim();
+      const instrucoes = instrucoesPersonalizadas ?? (await fsp.readFile(arquivoPromptIdeia, 'utf8')).trim();
       return escrevendoCom({ pedido: instrucoes + `\n\n---\n\nIDEIA: ${ideia}\n\nNão veio foto: crie a cena a partir da ideia. Responda exatamente na saída pedida.` });
     }
-    const instrucoes = (await fsp.readFile(lugar ? arquivoPromptLugar : arquivoPrompt, 'utf8')).trim();
+    const instrucoes = instrucoesPersonalizadas ?? (await fsp.readFile(lugar ? arquivoPromptLugar : arquivoPrompt, 'utf8')).trim();
     const pedido = lugar
       ? instrucoes + '\n\n---\n\nPEDIDO DO DIA\n' + lugar.pedido + '\n\nA imagem anexada é a foto do lugar. Responda exatamente na saída pedida.'
       : pedidoLeituraFoto(instrucoes);
@@ -137,8 +145,8 @@ function montarPromptPollo(prompt, { guia, n, sheet = false, cabelo = '' }) {
   // Depois da frase do corpo entra a da luz: o rosto e o corpo pegam a luz da cena, não a do Sheet.
   // A pele vem só da identidade; nenhuma tatuagem da pessoa da foto passa. A foto de referência não dá texto (o que está escrito
   // por cima dela não vem); o prompt termina dizendo que ela não tem tatuagem e que é só a foto, sem nada escrito por cima.
-  if (guia) return `ROLE & REFERENCES: A single continuous candid smartphone photograph. Image 1 is the scene reference for camera angle, framing, pose, outfit, setting and lighting; the person in it is fully replaced by ${quem(2)}${LUZ_COM_GUIA} Her skin comes only from ${rotuloImagens(2, sheet ? 1 : n)}; no tattoo from Image 1 carries over.${dono}\n\n${prompt}\n\n${FECHO_SHEET_FOTO}`;
-  return `ROLE & REFERENCES: A single continuous candid smartphone photograph of ${quem(1)}${LUZ_SEM_GUIA}${dono}\n\n${prompt}`;
+  if (guia) return `ROLE & REFERENCES: A single continuous candid smartphone photograph. Image 1 is the scene reference for camera angle, framing, pose, outfit, setting and lighting; the person in it is fully replaced by ${quem(2)}${LUZ_COM_GUIA} Her skin comes only from ${rotuloImagens(2, sheet ? 1 : n)}; no tattoo from Image 1 carries over.${dono}\n\n${prompt}\n\n${CELULAR_PADRAO}\n\n${FECHO_SHEET_FOTO}`;
+  return `ROLE & REFERENCES: A single continuous candid smartphone photograph of ${quem(1)}${LUZ_SEM_GUIA}${dono}\n\n${prompt}\n\n${CELULAR_PADRAO}`;
 }
 
 const segundosDesde = (inicio) => Math.round((Date.now() - inicio) / 1000);
@@ -150,10 +158,10 @@ const segundosDesde = (inicio) => Math.round((Date.now() - inicio) / 1000);
 // imagensDoSheet(caminho): as fotos de identidade do Sheet (por padrão, o Sheet inteiro, como uma imagem só).
 function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem, registrarFoto, urlDoOriginal = () => null,
   arquivoLote = null, vagas = criarVagasCodex({ limitePadrao: 1 }), relogio = () => new Date(),
-  imagensDoSheet = async (caminho) => [caminho], ideias = null }) {
+  imagensDoSheet = async (caminho) => [caminho], ideias = null, modelador, abrirCodexGpt = abrirCodexImagem }) {
   let dados = { sheets: {}, prompts: {}, identidadeFotos: {}, guia: {}, cabelo: {}, modoPadrao: {}, lugares: [] };
   try { dados = { sheets: {}, prompts: {}, identidadeFotos: {}, guia: {}, cabelo: {}, modoPadrao: {}, lugares: [], ...lerJson(arquivo, {}) }; } catch {}
-  const escrever = escritor ?? criarEscritor({ leitorDe });
+  const escrever = escritor ?? criarEscritor({ leitorDe, modeladorDe: () => modelador?.personalizado() });
   const itens = new Map();
   const pedidos = new Map(); // id do item → pedido de vaga (só enquanto o item espera ou roda)
 
@@ -485,13 +493,14 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
     // Só 'duas' manda a foto de referência ao Seedream (Image 1, como guia). 'unica', 'ideia' e 'colado' mandam só a identidade.
     const comGuia = modo === 'duas';
     // A identidade é sempre o Sheet (uma imagem só, com várias vistas) e o cabelo é a frase geral.
-    const prompt = lugar ? prefixoGerar(identidade.length) + '\n\n' + item.prompt.trim()
+    const prompt = lugar ? prefixoGerar(identidade.length) + '\n\n' + item.prompt.trim() + '\n\n' + CELULAR_PADRAO
       : montarPromptPollo(item.prompt.trim(), { guia: comGuia, n: identidade.length, sheet: true, cabelo: '' });
     // Formato escolhido na tela vence. No 'auto': com foto, sai dela (mesmo na 'unica', que não a manda ao Seedream); no lugar, sai do fundo; na ideia, a proporção escrita; no prompt colado, 3:4.
     const formato = item.formatoEscolhido && item.formatoEscolhido !== 'auto' ? item.formatoEscolhido
       : (usaFoto || lugar ? await formatoDaFoto(originais.caminho(lugar ? fundo : ref)) : (modo === 'ideia' ? item.formato || '3:4' : '3:4'));
     const imagens = lugar ? [originais.caminho(fundo), ...identidade] : comGuia ? [originais.caminho(ref), ...identidade] : identidade;
-    registrar(item, `Modo: ${ROTULO_MODO[modo]}`);
+    const gerador = item.gerador ?? 'seedream';
+    registrar(item, `Modo: ${ROTULO_MODO[modo]} · ${ROTULO_GERADOR[gerador]}`);
     registrar(item, lugar ? `Identidade: Sheet, no fundo ${fundo.nome}` : `Identidade: Sheet${comGuia ? ', com a foto como guia' : ''}`);
     salvarItem(item);
     for (let k = item.feitas + 1; k <= item.quantas; k++) {
@@ -504,7 +513,8 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
       passo(item, `Gerando foto ${k} de ${item.quantas}`);
       salvarItem(item);
       const inicio = Date.now();
-      const { dados: foto } = await gerarImagem({
+      const gerar = gerador === 'gpt-image' ? gerarComGpt : gerarImagem;
+      const { dados: foto } = await gerar({
         imagens, prompt, formato, resolucao: item.resolucao || '1K', nome: 'RealSnap ' + item.origem,
         aoPasso: (texto) => {
           passo(item, `Foto ${k} de ${item.quantas}: ${texto}`);
@@ -513,7 +523,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
       });
       await registrarFoto({
         nome: `realsnap-${randomUUID().slice(0, 8)}.${extensaoDaFoto(foto)}`, dados: foto, prompt,
-        origem: ROTULO_MODO_ORIGEM[modo] ? `${item.origem} · ${ROTULO_MODO_ORIGEM[modo]}` : item.origem, modeloId: item.modeloId,
+        origem: [item.origem, ROTULO_MODO_ORIGEM[modo], gerador === 'gpt-image' ? ROTULO_GERADOR[gerador] : null].filter(Boolean).join(' · '), modeloId: item.modeloId,
         formatos: item.formatos, grupo: item.grupo,
       });
       const segundos = segundosDesde(inicio);
@@ -526,6 +536,25 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
     registrar(item, 'Fotos no Revisar');
     salvarItem(item);
     if (item.referenciaId) ideias?.marcarUsada(item.referenciaId, item.modeloId);
+  }
+
+  async function gerarComGpt({ imagens, prompt, formato, aoPasso }) {
+    const etapas = { enviando: 'Enviando referências ao GPT Image', desenhando: 'Gerando com GPT Image', recebida: 'Salvando foto' };
+    let sessao;
+    try {
+      sessao = await abrirCodexGpt({ somenteImagem: true, aoEvento: (etapa) => {
+        if (etapas[etapa]) aoPasso(etapas[etapa]);
+      } });
+      const dados = await sessao.gerar({ anexos: imagens,
+        prompt: `${prompt}\n\nGenerate one photograph with a ${formato} aspect ratio.`,
+      });
+      return { dados };
+    } catch (e) {
+      e.semRepetir = true;
+      throw e;
+    } finally {
+      sessao?.fechar();
+    }
   }
 
   // Modo Roupa pelo Seedream (Wan pelo site da Pollo): o quadro do vídeo vira a modelo nessa pose e roupa, com a identidade
@@ -605,7 +634,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
   // `modo` ('duas' ou 'unica') vale para as fotos; as ideias são sempre 'ideia' e os prompts colados, 'colado'.
   // Mesmo lugar: `lugar` = { id, dias, ideia }. Cria um item por dia (1 a 14): a foto do lugar vai em rodízio e cada dia leva
   // uma cor e uma pose diferentes. Cor e pose andam uma casa por dia, com inícios sorteados em separado (não casam sempre igual).
-  function adicionarLugar({ modeloId, lugar, formatos = [], grupo = null, formato = 'auto', resolucao = '1K' }) {
+  function adicionarLugar({ modeloId, lugar, formatos = [], grupo = null, formato = 'auto', resolucao = '1K', gerador = 'seedream' }) {
     const L = lugarDe(lugar.id);
     if (!L) throw erro('Lugar não encontrado.', 404);
     if (!Number.isInteger(lugar.dias) || lugar.dias < 1 || lugar.dias > MAX_DIAS) throw erro(`Escolha de 1 a ${MAX_DIAS} dias.`);
@@ -625,7 +654,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
         id: randomUUID(), modeloId, criadoEm, modo: 'lugar', origem: `${L.nome} · dia ${k + 1}`,
         lugarId: L.id, cenaId: L.fundos[k % L.fundos.length], ideia,
         variacao: { cor: CORES_LUGAR[(inicioCor + k) % CORES_LUGAR.length], pose: pose.pose, borda: pose.borda },
-        referenciaId: null, querFoto: true, prompt: '', resumo: '', quantas: 1, feitas: 0, formatos: formatosLista, grupo, formatoEscolhido: formato, resolucao,
+        referenciaId: null, querFoto: true, prompt: '', resumo: '', quantas: 1, feitas: 0, formatos: formatosLista, grupo, formatoEscolhido: formato, resolucao, gerador,
         status: 'fila', etapa: '', etapaDesde: '', erro: '', tentativas: 0, historico: [], segundosPrompt: null, segundosFotos: [],
       };
     });
@@ -652,11 +681,12 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
   // `prontos` ([{ referenciaId, prompt, resumo }]): fotos de referência com o prompt já escrito (Legendar foto → Seedream).
   // Nascem como as de "Com foto", mas com o prompt pronto: quem escreve não é chamado e a geração segue direto.
   function adicionar({ modeloId, referencias = [], prompts = [], prontos = [], ideias: textos = [], modo, quantas = 1, gerarSozinho = true, soGuardar = false, formatos = [], grupo = null,
-    formato = 'auto', resolucao = '1K', lugar } = {}) {
+    formato = 'auto', resolucao = '1K', gerador = 'seedream', lugar } = {}) {
+    conferirGerador(gerador);
     if (!existeModelo(modeloId)) throw erro('Modelo não encontrada.', 404);
     if (lugar !== undefined) {
       if (typeof lugar !== 'object' || lugar === null) throw erro('Escolha um lugar.', 404);
-      return adicionarLugar({ modeloId, lugar, formatos, grupo, formato, resolucao });
+      return adicionarLugar({ modeloId, lugar, formatos, grupo, formato, resolucao, gerador });
     }
     if (!Array.isArray(referencias) || !Array.isArray(prompts) || !Array.isArray(textos) || !Array.isArray(prontos)) throw erro('Escolha fotos, escreva ideias ou cole prompts.');
     // Sem modo no pedido: 'duas' para as fotos escolhidas (como sempre) e o padrão da modelo para os prontos.
@@ -699,7 +729,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
         ...(formato === 'auto' && c.formato ? { formatoEscolhido: c.formato } : {}) })),
       ...dosProntos.map(({ o, prompt, resumo }) => ({ modo: modoProntos, origem: 'Legendar foto', referenciaId: o.id, querFoto: true, prompt, resumo })),
     ].map((campos) => ({
-      id: randomUUID(), modeloId, criadoEm, quantas, feitas: 0, formatos: formatosLista, grupo, formatoEscolhido: formato, resolucao, resumo: '', ...campos,
+      id: randomUUID(), modeloId, criadoEm, quantas, feitas: 0, formatos: formatosLista, grupo, formatoEscolhido: formato, resolucao, gerador, resumo: '', ...campos,
       status: 'fila', etapa: '', etapaDesde: '', erro: '', tentativas: 0, historico: [], segundosPrompt: null, segundosFotos: [],
     }));
     for (const item of novos) {
@@ -745,7 +775,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
   }
 
   // Ações de um item: salvar prompt, gerar, reescrever, pausar, continuar e tirar.
-  function acao({ id, acao: operacao, prompt, modo } = {}) {
+  function acao({ id, acao: operacao, prompt, modo, gerador } = {}) {
     const item = obterItem(id);
     const rodando = item.status === 'escrevendo' || item.status === 'gerando';
     let irmao = null;
@@ -768,6 +798,10 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
       if (escolha === 'ambos' && (item.irmaoDe || [...itens.values()].some((i) => i.irmaoDe === item.id))) {
         throw erro('Este item já faz parte de uma comparação. Escolha Sheet + foto ou Só Sheet.', 409);
       }
+      if (gerador !== undefined) {
+        conferirGerador(gerador);
+        item.gerador = gerador;
+      }
       if (item.status === 'feito') item.feitas = 0;
       if (escolha === 'ambos') {
         // O original segue em 'duas'; o irmão copia o prompt e o resumo e vai para a fila em 'unica'.
@@ -775,7 +809,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
         item.par = item.id;
         irmao = {
           id: randomUUID(), modeloId: item.modeloId, criadoEm: item.criadoEm, modo: 'unica', origem: item.origem,
-          referenciaId: item.referenciaId, querFoto: true, prompt: item.prompt, resumo: item.resumo, quantas: item.quantas, formatoEscolhido: item.formatoEscolhido, resolucao: item.resolucao,
+          referenciaId: item.referenciaId, querFoto: true, prompt: item.prompt, resumo: item.resumo, quantas: item.quantas, formatoEscolhido: item.formatoEscolhido, resolucao: item.resolucao, gerador: item.gerador,
           feitas: 0, formatos: [...(item.formatos ?? [])], grupo: item.grupo, status: 'fila', etapa: '', etapaDesde: '', erro: '',
           tentativas: 0, historico: [], segundosPrompt: item.segundosPrompt, segundosFotos: [], irmaoDe: item.id, par: item.id,
         };
@@ -828,9 +862,10 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
 
   // Gera de uma vez os prontos da modelo no modo escolhido: os com foto, ou só os `ids` dados (aí entram ideia e prompt colado,
   // que ignoram o modo). Devolve quantos pedidos entraram e os erros (sem repetir a mesma mensagem).
-  function gerarProntos({ modeloId, modo, ids } = {}) {
+  function gerarProntos({ modeloId, modo, ids, gerador } = {}) {
     if (!existeModelo(modeloId)) throw erro('Modelo não encontrada.', 404);
     if (!MODOS_GERAR.includes(modo)) throw erro(MSG_MODO_GERAR);
+    if (gerador !== undefined) conferirGerador(gerador);
     if (ids !== undefined && !Array.isArray(ids)) throw erro('Os ids precisam ser uma lista.');
     const escolhidos = ids ? new Set(ids) : null;
     const alvo = [...itens.values()].filter((i) => i.modeloId === modeloId && i.status === 'pronto'
@@ -839,7 +874,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
     let pedidos = 0;
     for (const item of alvo) {
       try {
-        acao({ id: item.id, acao: 'gerar', modo });
+        acao({ id: item.id, acao: 'gerar', modo, gerador });
         pedidos++;
       } catch (e) {
         erros.push(e.message);

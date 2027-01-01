@@ -17,13 +17,13 @@
   }
 
   function atualizarRotuloModelador() {
-    const atual = $('gpt-image-modelador-atual');
-    if (atual) atual.textContent = rotuloModelador();
+    for (const atual of document.querySelectorAll('[data-modelador-imagem]')) atual.textContent = rotuloModelador();
   }
 
   async function abrirModelador() {
+    const entrada = estado.modoGerar;
     const dados = await ler(ROTA_MODELADOR);
-    if (estado.pagina !== 'gerar' || estado.modoGerar !== 'gpt-image') return;
+    if (estado.pagina !== 'gerar' || estado.modoGerar !== entrada) return;
     estado.codex.modeladorGptImage = dados.modo;
     atualizarRotuloModelador();
 
@@ -55,9 +55,17 @@
 
     desenharPrompt();
     const dialogo = folha('Modelador da imagem', [opcoes,
-      el('div', { className: 'suave pequeno-texto', textContent: 'Estas instruções guiam o Codex ao ler a foto e escrever o prompt de geração.' }),
+      el('div', { className: 'suave pequeno-texto', textContent: 'Estas instruções guiam a leitura da foto no RealSnap e no GPT Image. O celular visível segue o iPhone 14 Pro Max branco.' }),
       campo('Prompt do modelador', prompt)],
     [botao('Cancelar', 'neutro', () => dialogo.close()), salvar]);
+  }
+
+  function controleModeladorImagem() {
+    const atual = el('span', { className: 'suave pequeno-texto', textContent: rotuloModelador() });
+    atual.dataset.modeladorImagem = '';
+    return el('div', { className: 'linha-form' },
+      el('span', { className: 'suave pequeno-texto', textContent: 'Modelador da imagem' }), atual,
+      botao('Trocar modelador', 'pequeno neutro', (ev) => comBotao(ev.currentTarget, abrirModelador), { icone: 'ajustes' }));
   }
 
   function bibliotecaDeReferencias() {
@@ -195,10 +203,7 @@
     desenharPainelCodex(codex);
     const resultados = el('section', { className: 'cartao pilha', id: 'gpt-image-resultados' });
     atualizarResultadosGptImage(resultados);
-    const modelador = el('div', { className: 'linha-form' },
-      el('span', { className: 'rotulo m-0', textContent: 'Modelador da imagem' }),
-      el('span', { id: 'gpt-image-modelador-atual', className: 'suave pequeno-texto', textContent: rotuloModelador() }),
-      botao('Trocar modelador', 'pequeno neutro', (ev) => comBotao(ev.currentTarget, abrirModelador), { icone: 'ajustes' }));
+    const modelador = controleModeladorImagem();
 
     const formulario = el('section', { className: 'cartao pilha', id: 'gpt-image-formulario' },
       sheet.painel, biblioteca.painel, el('div', { className: 'linha-form' }, doPc, arquivo), previa, modelador, observacao,
@@ -208,8 +213,8 @@
   }
 
   function atualizarResultadosGptImage(painel = $('gpt-image-resultados')) {
-    if (!painel) return;
     atualizarRotuloModelador();
+    if (!painel) return;
     const fotos = estado.itens.filter((i) => i.c.taskId.startsWith('gpt-image-') && daModelo(i) && arquivoLocalDisponivel(i) && DESTINOS_APP.ehFoto(i.nome))
       .sort((a, b) => Date.parse(b.c.criadoEm) - Date.parse(a.c.criadoEm));
     const erros = (estado.codex.errosGptImage ?? []).filter((t) => !estado.modeloAtivo || estado.modeloAtivo === t.modeloId);
@@ -226,5 +231,5 @@
         : vazio('fotos', 'Nenhuma foto gerada ainda'));
   }
 
-  Object.assign(window, { paginaGptImage, atualizarResultadosGptImage });
+  Object.assign(window, { paginaGptImage, atualizarResultadosGptImage, controleModeladorImagem });
 })();

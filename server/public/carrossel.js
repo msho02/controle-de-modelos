@@ -92,8 +92,8 @@ function botaoCarrossel(item, formatos = item.formatos) {
 const OPCOES_JEITO_CARROSSEL = [['foto', 'Sheet + foto'], ['sheet', 'Só Sheet']];
 const ROTULO_JEITO_CARROSSEL = { foto: 'Sheet + foto', sheet: 'Só Sheet' };
 const TEXTO_JEITO_CARROSSEL = {
-  foto: 'Foto base + Sheet. A cobrança varia pela qualidade e pelas referências enviadas.',
-  sheet: 'Só o Sheet: o lugar pode mudar. A cobrança varia pela qualidade e pelas referências enviadas.',
+  foto: 'Foto base + Sheet para manter a cena e a identidade.',
+  sheet: 'Só o Sheet: o lugar pode mudar.',
 };
 // Escolha do jeito (lembrada neste computador): o seletor, o texto que muda com ela e o valor atual.
 function escolhaDeJeito() {
@@ -107,6 +107,16 @@ function escolhaDeJeito() {
   });
   mostrar();
   return { seletor, texto, valor: () => jeito };
+}
+
+const ROTULO_MOTOR_CARROSSEL = { seedream: 'Seedream 5.5', 'gpt-image': 'GPT Image' };
+function escolhaDeMotor() {
+  let motor = lerLocal('carrosselMotor', 'seedream') === 'gpt-image' ? 'gpt-image' : 'seedream';
+  const seletor = segmentado(Object.entries(ROTULO_MOTOR_CARROSSEL), motor, (novo) => {
+    motor = novo;
+    gravarLocal('carrosselMotor', novo);
+  });
+  return { seletor, valor: () => motor };
 }
 
 async function pedirCarrossel(item, formatos, escolhida = modelo(item.c.modeloId)) {
@@ -131,12 +141,13 @@ async function pedirCarrossel(item, formatos, escolhida = modelo(item.c.modeloId
   }
   // O Seedream recebe a foto base e, se a modelo tiver Sheet, a identidade dela (o servidor busca sozinho). O jeito muda o que vai.
   const jeito = escolhaDeJeito();
+  const motor = escolhaDeMotor();
   const quantidade = el('select', { className: 'campo' }, ...[3, 4, 5].map((n) =>
     el('option', { value: String(n), textContent: String(n) })));
   quantidade.value = '3';
-  const gerar = botao('Gerar no Seedream', 'azul', () => comBotao(gerar, async () => {
+  const gerar = botao('Gerar carrossel', 'azul', () => comBotao(gerar, async () => {
     const c = await postar('/api/carrosseis/gerar', {
-      taskId: item.c.taskId, nome: item.nome, formatos, quantidade: Number(quantidade.value), jeito: jeito.valor(),
+      taskId: item.c.taskId, nome: item.nome, formatos, quantidade: Number(quantidade.value), jeito: jeito.valor(), motor: motor.valor(),
     });
     if ($('detalhe').open) $('detalhe').close();
     await atualizar(true);
@@ -145,6 +156,7 @@ async function pedirCarrossel(item, formatos, escolhida = modelo(item.c.modeloId
   folha(`Carrossel de ${escolhida.nome}`, [
     el('div', { className: 'carrossel-referencias' }, figuraCarrossel(urlDe(item), 'Foto base do Feed')),
     el('p', { className: 'suave pequeno-texto m-0', textContent: 'Fotos da mesma sessão, com pose e expressão diferentes.' }),
+    campo('Gerador de imagens', motor.seletor),
     jeito.seletor,
     jeito.texto,
     campo('Quantidade de fotos novas', quantidade),
@@ -162,6 +174,7 @@ function carrosselEmLote(elegiveis) {
   quantidade.value = String(guardada >= 3 && guardada <= 5 ? guardada : 3);
   quantidade.onchange = () => gravarLocal('carrosselQuantidade', Number(quantidade.value));
   const jeito = escolhaDeJeito();
+  const motor = escolhaDeMotor();
   const fazer = botao(`Fazer ${plural(n, 'carrossel', 'carrosséis')}`, 'azul', (ev) => comBotao(ev.currentTarget, async () => {
     let feitos = 0;
     const erros = [];
@@ -169,7 +182,7 @@ function carrosselEmLote(elegiveis) {
       try {
         await postar('/api/carrosseis/gerar', {
           taskId: i.c.taskId, nome: i.nome, formatos: i.etapa === 'nova' ? ['feed'] : i.formatos,
-          quantidade: Number(quantidade.value), jeito: jeito.valor(),
+          quantidade: Number(quantidade.value), jeito: jeito.valor(), motor: motor.valor(),
         });
         feitos++;
       } catch (e) { erros.push(e.message); }
@@ -199,6 +212,7 @@ function carrosselEmLote(elegiveis) {
     avisoSheet,
     el('div', { className: 'carrossel-referencias' }, ...miniaturas),
     elegiveis.length > 12 ? el('p', { className: 'suave pequeno-texto m-0', textContent: `e mais ${elegiveis.length - 12}` }) : null,
+    campo('Gerador de imagens', motor.seletor),
     jeito.seletor,
     jeito.texto,
     campo('Fotos novas em cada carrossel', quantidade),
@@ -491,6 +505,7 @@ function abrirCarrossel(inicial) {
     const faixa = el('div', { className: 'linha-form' },
         el('span', { className: 'etiqueta', textContent: `${ondeEstaCarrossel(c)} · ${aprovado ? plural(c.ordem.length, 'foto', 'fotos') : `${c.fotos.length}/${c.quantidade}`}` }),
         el('span', { className: 'etiqueta', textContent: ROTULO_JEITO_CARROSSEL[c.jeito ?? 'foto'] }),
+        el('span', { className: 'etiqueta', textContent: ROTULO_MOTOR_CARROSSEL[c.motor] ?? ROTULO_MOTOR_CARROSSEL.seedream }),
         gerando ? el('span', { className: 'suave', textContent: c.etapa }) : null);
     faixa.dataset.carrosselSessao = String(sessao);
     const grupo = post?.telegram?.grupo;

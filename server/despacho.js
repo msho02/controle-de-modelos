@@ -131,6 +131,9 @@ function criarDespacho({ rotas, espelho, nuvem, biblioteca, aoTerminarPost = () 
         res.setHeader('cache-control', 'no-cache');
         return await servirArquivo(req, res, PASTA_PUBLICA, 'index.html');
       }
+      if (url.pathname === '/chart.umd.min.js') return await servirArquivo(req, res, path.join(__dirname, '..', 'node_modules', 'chart.js', 'dist'), 'chart.umd.min.js');
+      const fonteRubik = /^\/(rubik-latin(?:-ext)?-wght-(?:normal|italic)\.woff2)$/.exec(url.pathname);
+      if (fonteRubik) return await servirArquivo(req, res, path.join(__dirname, '..', 'node_modules', '@fontsource-variable', 'rubik', 'files'), fonteRubik[1]);
       const publico = ARQUIVO_PUBLICO.exec(url.pathname);
       if (publico) return await servirArquivo(req, res, PASTA_PUBLICA, publico[1]);
       return responder(res, 404, { erro: 'Não encontrado' });

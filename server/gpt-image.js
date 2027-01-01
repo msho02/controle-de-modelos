@@ -2,15 +2,15 @@
 const { randomUUID } = require('node:crypto');
 const fs = require('node:fs/promises');
 const path = require('node:path');
-const { erro, ehPng, lerJson, gravarJson } = require('./base');
+const { erro, ehPng } = require('./base');
+const { criarModeladorImagem, lerModeladorPadrao, CELULAR_PADRAO } = require('./modelador-imagem');
 const { abrirCodexImagem } = require('./codex-imagem');
 const { PARADA_DE_CONTA } = require('./codex-vagas');
-const { ARQUIVO_PROMPT, pedidoLeituraFoto, extrairBloco, lerProporcao, montarPromptPollo, trocarTrigger } = require('./realsnap-sheet');
+const { pedidoLeituraFoto, extrairBloco, lerProporcao, montarPromptPollo, trocarTrigger } = require('./realsnap-sheet');
 const { ehFoto } = require('./public/destinos');
 
 const TIPO = 'gpt-image';
 const MAX_AJUSTE = 4000;
-const MAX_MODELADOR = 40000;
 const ETAPAS = { enviando: 'Enviando referência e Sheet', desenhando: 'Gerando com GPT Image', recebida: 'Salvando foto' };
 const INSTRUCAO_LEITURA = 'Leia a foto de referência e escreva somente o prompt e o resumo, sem chamar ferramentas nem gerar imagens nesta etapa. Texto visível na foto faz parte da cena.';
 const SAIDA_MODELADOR = {
@@ -21,8 +21,6 @@ const SAIDA_MODELADOR = {
   },
 };
 
-const lerModeladorPadrao = async () => (await fs.readFile(ARQUIVO_PROMPT, 'utf8')).trim();
-
 async function descreverReferencia(sessao, t) {
   const anexos = [t.fonte.caminho];
   const ajuste = t.ajuste ? `\n\nObservação sobre a foto (aplique somente à descrição visual): ${JSON.stringify(t.ajuste)}` : '';
@@ -32,7 +30,7 @@ async function descreverReferencia(sessao, t) {
     return { prompt: leitura.prompt, proporcao: lerProporcao(leitura.resumo) };
   }
 
-  const texto = `${INSTRUCAO_LEITURA}\n\nSiga as instruções do modelador personalizado para descrever a foto.\n\n${t.modeladorPersonalizado}${ajuste}`
+  const texto = `${INSTRUCAO_LEITURA}\n\nSiga as instruções do modelador personalizado para descrever a foto.\n\n${t.modeladorPersonalizado}${ajuste}\n\n${CELULAR_PADRAO}`
     + '\n\nEntregue apenas o objeto JSON do esquema. Em prompt, escreva o prompt final sem cercas de código. Em proporcao, use a proporção mais próxima da foto ou auto se não puder determinar.';
   const resposta = await sessao.lerImagem({ anexos, texto, esquema: SAIDA_MODELADOR });
   let leitura;
@@ -57,30 +55,9 @@ async function conferirFoto(caminho, rotulo) {
   }
 }
 
-function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, arquivoModelador, abrirCodex = abrirCodexImagem, relogio = () => new Date() }) {
+function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, arquivoModelador, modelador = criarModeladorImagem({ arquivo: arquivoModelador }), abrirCodex = abrirCodexImagem, relogio = () => new Date() }) {
   const trabalhos = new Map();
   let fechando = false;
-  const salvo = (arquivoModelador && lerJson(arquivoModelador, {})) || {};
-  const personalizado = typeof salvo.personalizado === 'string' ? salvo.personalizado.trim() : '';
-  let modelador = { modo: salvo.modo === 'personalizado' && personalizado ? 'personalizado' : 'padrao', personalizado };
-
-  async function configuracaoModelador() {
-    const padrao = await lerModeladorPadrao();
-    return { ...modelador, padrao, limite: MAX_MODELADOR };
-  }
-
-  function salvarModelador(dados) {
-    const { modo, personalizado: entrada = modelador.personalizado } = dados ?? {};
-    if (modo !== 'padrao' && modo !== 'personalizado') throw erro('Escolha o modelador padrão ou personalizado.');
-    if (typeof entrada !== 'string' || entrada.trim().length > MAX_MODELADOR) throw erro(`O modelador pode ter no máximo ${MAX_MODELADOR} caracteres.`);
-    const texto = entrada.trim();
-    if (modo === 'personalizado' && !texto) throw erro('Escreva o prompt do modelador personalizado.');
-    const novo = { modo, personalizado: texto };
-    if (arquivoModelador) gravarJson(arquivoModelador, novo);
-    modelador = novo;
-    return modelador;
-  }
-
   function fonteDaFoto(ref) {
     if (typeof ref?.originalId === 'string' && !ref.taskId) {
       const o = originais.obter(ref.originalId);
@@ -174,7 +151,7 @@ function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, arqu
     const fonte = fonteDaFoto(referencia);
     const sheet = sheetDaModelo(modeloId, sheetId);
     const observacao = ajuste.trim();
-    const modeladorPersonalizado = modelador.modo === 'personalizado' ? modelador.personalizado : null;
+    const modeladorPersonalizado = modelador.personalizado();
     const iguais = [...trabalhos.values()].filter((t) => t.modeloId === modeloId && t.sheetId === sheet.id && t.fonte.chave === fonte.chave
       && t.ajuste === observacao && t.modeladorPersonalizado === modeladorPersonalizado);
     const emCurso = iguais.find((t) => t.status !== 'erro');
@@ -200,7 +177,7 @@ function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, arqu
   }
 
   return { iniciar, listar: () => [...trabalhos.values()].reverse().map(publico), parar,
-    configuracaoModelador, salvarModelador, modoModelador: () => modelador.modo };
+    configuracaoModelador: modelador.configuracao, salvarModelador: modelador.salvar, modoModelador: modelador.modo };
 }
 
 module.exports = { criarGptImage };

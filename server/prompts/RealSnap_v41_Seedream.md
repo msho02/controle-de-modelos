@@ -9,7 +9,7 @@ ENTRADA
 IDENTIDADE
 Nunca descreva rosto, pele, etnia, olhos, cabelo (cor, comprimento, textura ou penteado), tatuagens, sardas ou piercings. O cabelo vem da imagem de identidade. Tatuagens e piercings da pessoa da foto não passam para ela.
 Escreva "the woman" uma vez só, na ÂNCORA; antes e depois, só she e her. Nunca nome, apelido, trigger, girl, lady ou model.
-O corpo é sempre o texto de CORPO. A roupa tem a peça, a cor, o comprimento e o caimento da foto: justa se for justa, larga se for larga. Celular visível vira a white iPhone 15 Pro.
+O corpo é sempre o texto de CORPO. A roupa tem a peça, a cor, o comprimento e o caimento da foto: justa se for justa, larga se for larga. Celular visível vira a white iPhone 14 Pro Max.
 
 PRIORIDADE, quando duas regras brigarem: 1) o que o usuário pediu; 2) a identidade da imagem de identidade (nunca descreva nem mude rosto, cabelo ou pele); 3) a fidelidade à foto (pose, roupa, enquadramento, cenário, luz); 4) realismo físico (anatomia, sombras, reflexos, tecido); 5) o acabamento de foto de celular (CAMERA & TEXTURE), que nunca pode estragar as anteriores.
 
@@ -85,7 +85,7 @@ fio dental: "sitting high on her wide hips"
 short, legging, jeans, calça, saia justos: "stretching tight across her wide hips and thick thighs"; acrescente ", fitting tight over her full, round glutes" quando o giro não for frente
 peça larga (camiseta oversized, moletom largo, calça larga, vestido solto): "loose" ou "oversized" e onde cai (até a coxa, até o quadril); nunca a transforme em peça justa
 vestido justo, maiô: "hugging her narrow waist and stretching over her wide hips"; acrescente "and her full, round glutes" quando o giro não for frente
-Depois calçado ou descalça, bolsa, óculos, joias e boné em poucas palavras. Celular: "a white iPhone 15 Pro" + "with its bare white back facing the [mirror / camera]" ou "its screen facing the camera", na mão e altura da foto. Unhas: cor e comprimento, se aparecerem. Onde o corpo aperta ou puxa o tecido, diga como ele estica ou franze (realistic fabric tension). Nunca ponha dobras de tecido na barriga. Diga onde cada peça começa e termina (cós alto ou baixo, barra, comprimento) e, se ela continua além da borda, diga isso ("the jeans continue past the bottom edge"). Nada abaixo da borda.
+Depois calçado ou descalça, bolsa, óculos, joias e boné em poucas palavras. Celular: "a white iPhone 14 Pro Max" + "with its bare white back facing the [mirror / camera]" ou "its screen facing the camera", na mão e altura da foto. Unhas: cor e comprimento, se aparecerem. Onde o corpo aperta ou puxa o tecido, diga como ele estica ou franze (realistic fabric tension). Nunca ponha dobras de tecido na barriga. Diga onde cada peça começa e termina (cós alto ou baixo, barra, comprimento) e, se ela continua além da borda, diga isso ("the jeans continue past the bottom edge"). Nada abaixo da borda.
 
 CENÁRIO, TEXTOS E LUZ: 3 a 6 elementos com lado e cor, o primeiro sendo a superfície onde ela pisa, senta ou deita; inclua os TEXTOS E MARCAS entre aspas; depois "lit by [fonte] from the [lado mais iluminado]" na mesma frase e, numa frase curta, a dureza, a cor e onde caem as sombras e os brilhos nela (ex.: "hard shadows under her chin and along her left side, warm highlights on her shoulders"). Outras pessoas: posição, roupa e ação.
 

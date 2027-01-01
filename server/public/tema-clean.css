@@ -1,0 +1,90 @@
+/* Rubik local, superfícies neutras e uma escala curta de raios; referência shadcn/ui. */
+@font-face {
+  font-family: 'Rubik Variable'; font-style: normal; font-weight: 300 900; font-display: swap;
+  src: url('/rubik-latin-ext-wght-normal.woff2') format('woff2');
+  unicode-range: U+0100-024F,U+0259,U+02BC,U+02C7,U+02DD,U+0300-036F,U+1E00-1EFF;
+}
+@font-face {
+  font-family: 'Rubik Variable'; font-style: normal; font-weight: 300 900; font-display: swap;
+  src: url('/rubik-latin-wght-normal.woff2') format('woff2');
+  unicode-range: U+0020-007E,U+00A0-00FF,U+0131,U+0152-0153,U+02BC,U+02C6,U+02DA,U+02DC,U+0300-0301,U+0303-0304,U+0308,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026,U+2039-203A,U+2044,U+20AC,U+2122,U+2212,U+2215;
+}
+@font-face {
+  font-family: 'Rubik Variable'; font-style: italic; font-weight: 300 900; font-display: swap;
+  src: url('/rubik-latin-wght-italic.woff2') format('woff2');
+  unicode-range: U+0020-00FF,U+2013-2014,U+2018-201A,U+201C-201E,U+2022,U+2026;
+}
+
+/* Títulos e menus em caixa alta; conteúdo, nomes, legendas e campos em escrita normal. */
+.cabecalho h1, h1, h2, h3, h4, .aba > span:not(.contagem), .seg > button, .rotulo-menu {
+  text-transform:uppercase; letter-spacing:.015em;
+}
+.cabecalho h1, .cartao h2, .titulo-secao h2, .modelo-cartao h3 { font-weight:620; }
+.cartao h3, h3, h4 { font-weight:550; }
+.rotulo, .etiqueta, .pequeno-texto, .aba { letter-spacing:0; }
+.btn, .seg button, .chip, .aba { font-weight:500; }
+.prompt, textarea, .campo, .nome-opcao, .modelo-escolha, .trocar-modelo strong { text-transform:none; }
+
+/* Barra de trabalho alinhada ao conteúdo, sem cápsula flutuante. */
+.barra {
+  top:8px; width:calc(100% - 72px); max-width:var(--larg-max); padding:8px 12px;
+  border-radius:var(--r-g); background:var(--cartao); border:1px solid var(--linha); box-shadow:none;
+}
+.trocar-modelo { gap:8px; padding:4px 9px 4px 4px; border:1px solid var(--linha); border-radius:var(--r); background:var(--cartao); min-height:36px; }
+.avatar { border-radius:var(--r); }
+.avatar-todas { color:var(--texto2); }
+#fila-status:empty { display:none; }
+.trocar-modelo:hover, .lista-modelos button:hover { background:var(--cartao2); }
+.lista-modelos { border-radius:var(--r-g); padding:4px; background:var(--cartao); }
+.lista-modelos button { border-radius:var(--r); }
+.busca input { min-height:36px; border:1px solid var(--linha); border-radius:var(--r); background:var(--cartao); }
+.busca input:focus { background:var(--cartao); box-shadow:0 0 0 2px var(--azul-suave); border-color:var(--azul-borda); }
+.status-fila { padding:4px 8px; border-radius:var(--r); background:var(--cartao2); border:1px solid var(--linha); }
+.status-fila select { border-radius:var(--r); border:1px solid var(--linha); background:var(--cartao); }
+.tema-toggle { background:var(--cartao); min-width:80px; }
+
+/* Navegação fixa, com separador e estados retangulares, sem efeito de pílula. */
+.abas { left:0; right:0; bottom:0; transform:none; max-width:none; justify-content:center; gap:4px; padding:7px 16px max(7px, env(safe-area-inset-bottom)); border-radius:0; border-width:1px 0 0; border-color:var(--linha); background:var(--cartao); box-shadow:none; }
+.abas::before { display:none; }
+.aba { min-width:auto; flex-direction:row; gap:7px; min-height:38px; padding:8px 13px; border-radius:var(--r); font-size:11px; }
+.aba svg { width:17px; height:17px; }
+.abas.com-pilula .aba[aria-current="page"], .aba[aria-current="page"] { background:var(--cartao2); color:var(--texto); box-shadow:inset 0 -2px 0 var(--primario); }
+.aba:hover { background:var(--cartao2); color:var(--texto); }
+.aba .contagem { top:1px; right:2px; min-width:14px; line-height:14px; padding:0 3px; font-size:10px; border-radius:3px; }
+.cabecalho { padding-top:22px; padding-bottom:8px; }
+#conteudo { padding-top:12px; padding-bottom:82px; }
+#conteudo.selecionando { padding-bottom:150px; }
+
+/* Controles com bordas leves e hierarquia neutra. As cores ficam nos estados e destinos. */
+.btn, .mesa-mini-btn, .ordem-mini-btn, .semana-confirmar, .semana-confirmado { border:1px solid var(--linha); border-radius:var(--r); background:var(--cartao); font-weight:500; }
+.btn:hover:not(:disabled), .mesa-mini-btn:hover:not(:disabled), .ordem-mini-btn:hover:not(:disabled) { background:var(--cartao2); border-color:var(--linha-forte); }
+.btn.azul { color:var(--primario-texto); background:var(--primario); border-color:var(--primario); }
+.btn.azul:hover:not(:disabled) { background:var(--primario-hover); border-color:var(--primario-hover); }
+.btn.perigo { color:var(--vermelho); background:var(--vermelho-suave); border-color:var(--vermelho-borda); }
+.btn.perigo:hover:not(:disabled) { background:var(--vermelho-suave); border-color:var(--vermelho); }
+.btn.redondo, .marcar, .rapida, .ref-salva-remover, .tri-lupa, .semana-mais-botao, .semana-destino-mais, .wan-foto-x, .miniatura-play, .icone-circulo { border-radius:var(--r); }
+.btn:active:not(:disabled), .chip:active:not(:disabled), .seg button:active:not(:disabled), .aba:active:not(:disabled) { transform:none; }
+input.campo, select.campo, textarea.campo { background:var(--cartao); border:1px solid var(--linha); padding:8px 11px; border-radius:var(--r); }
+input.campo:focus, select.campo:focus, textarea.campo:focus { box-shadow:0 0 0 2px var(--azul-suave); }
+.seg { background:var(--cartao2); border:1px solid var(--linha); border-radius:var(--r); padding:3px; gap:2px; }
+.seg button { border-radius:4px; padding:0 11px; font-size:var(--t-xs); }
+.seg button[aria-pressed="true"] { background:var(--cartao); color:var(--texto); box-shadow:0 0 0 1px var(--linha); }
+.chip { background:var(--cartao); border-color:var(--linha); border-radius:var(--r); }
+.chip:hover { background:var(--cartao2); }
+.etiqueta, .selo-vidro, .contagem, .selo-pilula, .pilula-pollo { border-radius:3px; }
+.etiqueta { font-size:var(--t-xs); font-weight:500; padding:2px 6px; }
+.cartao, .numero, .coluna, .modelo-cartao, .video-cartao, .cartao-grupo, .ent-cartao, .quadro-coluna, .mesa-coluna { border-radius:var(--r-g); }
+.numero { background:var(--cartao); }
+dialog { border-radius:var(--r-g); background:var(--cartao); box-shadow:var(--sombra-forte); }
+#selecao, #aviso { border-radius:var(--r); box-shadow:var(--sombra-forte); }
+#selecao { bottom:64px; }
+
+@media (max-width:900px) { .barra { width:calc(100% - 32px); } }
+@media (max-width:640px) {
+  .barra { width:calc(100% - 20px); padding:7px; }
+  .abas { padding-inline:8px; justify-content:space-around; gap:0; }
+  .aba { min-width:38px; min-height:40px; padding:9px 8px; }
+  .aba svg { width:20px; height:20px; }
+  #selecao { bottom:65px; }
+  #conteudo { padding-bottom:85px; }
+}

@@ -1,0 +1,249 @@
+// Painel do Muse. O chat, as permissões, o upload e as tarefas recorrentes pertencem ao site oficial.
+(() => {
+  let contas = null;
+  let carregando = null;
+  let falha = '';
+  const rascunhos = new Map();
+  const cadastro = { usuario: '', modeloId: '', museEmail: '' };
+  const zona = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const MAX_ANEXOS = 20;
+
+  function rascunho(conta) {
+    if (!rascunhos.has(conta.id)) rascunhos.set(conta.id, { texto: '', marcados: new Set(), preparado: null, tipo: 'tudo', limite: 60, data: '', hora: '', destino: 'Feed' });
+    return rascunhos.get(conta.id);
+  }
+
+  function instrucaoRelatorio(usuario, recorrente = true, fuso = zona(), porEmail = false) {
+    const quando = recorrente
+      ? `Crie uma tarefa recorrente única para todos os dias às 21:00 (${fuso}), chamada "Relatório Instagram @${usuario}". Se ela já existir, atualize-a. Confirme o horário e a recorrência.`
+      : `Faça agora o relatório de hoje (fuso ${fuso}).`;
+    return `${quando}\n\nAnalise exclusivamente a conta profissional @${usuario}, usando os insights oficiais aos quais você tem acesso. Entregue o relatório ${porEmail ? 'por e-mail ao endereço verificado que enviou este pedido, além do registro no Muse' : 'no chat do Muse'}, em português, com a data e o horário da coleta.\n\n` +
+      '1. Resumo executivo: resultado do dia, evolução em relação a ontem e à média dos últimos sete dias, metas e pontos de atenção.\n' +
+      '2. Conta: seguidores atuais, saldo e crescimento, alcance, visualizações/impressões, visitas ao perfil, cliques e contas engajadas. Informe variação absoluta e percentual quando possível.\n' +
+      '3. Conteúdo: tabela por publicação e formato (Reels, Feed, carrossel e Stories), com data, link, visualizações, alcance, curtidas, comentários, compartilhamentos, salvamentos, taxa de engajamento e tempo médio de exibição/retenção quando disponível. Indique a fonte e o período de cada métrica.\n' +
+      '4. Destaques: melhores e piores conteúdos, comparação com publicações semelhantes, horários que funcionaram, tendências e hipóteses baseadas nos dados.\n' +
+      '5. Alertas: queda de alcance ou retenção, crescimento anormal, problemas de publicação, restrições e métricas indisponíveis. Diferencie ocorrências confirmadas de hipóteses.\n' +
+      '6. Plano para amanhã: três ações prioritárias, ideias de conteúdo e horários recomendados com justificativa.\n\n' +
+      'Não invente dados: marque métricas ausentes como indisponíveis e explique as limitações. Use somente a conta indicada. Não publique nem altere conteúdo durante a análise.' + instrucaoDadosMuse(usuario);
+  }
+
+  function instrucaoPost(conta, r) {
+    const data = r.data ? r.data.split('-').reverse().join('/') : 'uma data que eu vou confirmar';
+    const hora = r.hora ? ` às ${r.hora}` : ' no melhor horário indicado pelos insights';
+    return `Planeje uma publicação de ${r.destino} para @${conta.usuario}, em ${data}${hora} (${zona()}). Use exclusivamente as mídias que eu anexar a esta conversa. Confira a conta e os arquivos, sugira legenda e hashtags e apresente o planejamento. Aguarde minha aprovação do conteúdo e da data antes de publicar ou agendar. Se o agendamento não estiver disponível, diga isso e prepare um lembrete para o horário.`;
+  }
+
+  async function abrirChat(conta, texto) {
+    if (!window.controleMuse) throw new Error('Use o aplicativo desktop para abrir a sessão protegida do Muse.');
+    const resposta = await window.controleMuse.abrir(conta.id, texto);
+    if (resposta.erro) throw new Error(resposta.erro);
+    if (texto) avisar('Mensagem copiada. Cole no chat do Muse e envie para confirmar o pedido.');
+  }
+
+  async function enviarPedido(conta, texto) {
+    if (!conta.museEmail) return abrirChat(conta, texto);
+    if (!window.controleMuse) throw new Error('Abra o aplicativo desktop para preparar o e-mail ao Muse.');
+    const resposta = await window.controleMuse.email(conta.id, texto);
+    if (resposta.erro) throw new Error(resposta.erro);
+    avisar('Rascunho preparado. Revise o destinatário, anexe as mídias escolhidas e envie pelo seu e-mail verificado no Muse.');
+  }
+
+  function carregar(render) {
+    if (!carregando) {
+      falha = '';
+      carregando = ler('/api/muse/contas').then((dados) => { contas = dados.contas ?? []; })
+        .catch((e) => { falha = e.message; }).finally(() => { carregando = null; });
+    }
+    return carregando.then(render);
+  }
+
+  function paginaMuse() {
+    const raiz = el('div', { className: 'pilha gap-3' });
+    const render = () => {
+      const disponiveis = (contas ?? []).filter((c) => estado.modelos.some((m) => m.id === c.modeloId));
+      const ativo = disponiveis.find((c) => c.id === lerLocal('museConta', null)) ?? disponiveis[0];
+      if (ativo) gravarLocal('museConta', ativo.id);
+      const formulario = cadastroConta(ativo, render);
+      const selecao = el('select', { className: 'campo', disabled: !disponiveis.length },
+        ...disponiveis.map((c) => el('option', { value: c.id, textContent: `@${c.usuario} · ${modelo(c.modeloId)?.nome ?? ''}` })));
+      if (ativo) selecao.value = ativo.id;
+      selecao.onchange = () => { gravarLocal('museConta', selecao.value); render(); };
+      const conexao = el('section', { className: 'cartao pilha gap-3' },
+        el('div', { className: 'linha-form' }, el('h2', { className: 'm-0', textContent: 'Muse · Instagram' }), el('span', { className: 'cresce' }),
+          ativo ? botao('Abrir sessão protegida', 'neutro', (ev) => comBotao(ev.currentTarget, () => abrirChat(ativo)), { icone: 'link' }) : null),
+        el('div', { className: 'suave pequeno-texto', textContent: 'O Instagram está bloqueado no navegador local, inclusive durante a checagem de login do Muse. Configure o Muse Mail no dispositivo em que usa o Instagram e vincule aqui o endereço oficial @muse.ai do agente para enviar pedidos e anexos.' }),
+        disponiveis.length ? el('div', { className: 'linha-form' }, selecao,
+          botao('Remover conta', 'pequeno neutro', (ev) => comBotao(ev.currentTarget, async () => {
+            if (!confirm(`Remover @${ativo.usuario} do painel e encerrar sua sessão local do Muse? A conta do Meta continua existindo.`)) return;
+            if (window.controleMuse) {
+              const resposta = await window.controleMuse.fechar(ativo.id);
+              if (resposta.erro) throw new Error(resposta.erro);
+            }
+            await postar('/api/muse/contas/remover', { id: ativo.id });
+            rascunhos.delete(ativo.id);
+            contas = contas.filter((c) => c.id !== ativo.id);
+            render();
+          }))) : null,
+        ativo ? cadastroEmail(ativo, render) : null,
+        formulario,
+        !window.controleMuse ? el('span', { className: 'suave pequeno-texto', textContent: 'Abra o aplicativo desktop para usar uma sessão protegida do Muse por conta.' }) : null,
+        falha ? el('div', { className: 'aviso-erro' }, falha, botao('Tentar novamente', 'pequeno', () => carregar(render))) : null);
+      trocarFilhos(raiz, conexao, ativo ? painelDaConta(ativo) : el('div', { className: 'cartao suave', textContent: contas === null && !falha ? 'Carregando contas…' : 'Cadastre a primeira conta para preparar conteúdo e conversar com o Muse.' }));
+    };
+    render();
+    if (contas === null && !falha) carregar(() => { if (raiz.isConnected) render(); });
+    return raiz;
+  }
+
+  function cadastroConta(ativo, render) {
+    const escolha = el('select', { className: 'campo' }, ...estado.modelos.map((m) => el('option', { value: m.id, textContent: m.nome })));
+    const modeloId = estado.modelos.some((m) => m.id === cadastro.modeloId) ? cadastro.modeloId : estado.modeloAtivo ?? estado.modelos[0]?.id;
+    if (modeloId) escolha.value = modeloId;
+    escolha.onchange = () => { cadastro.modeloId = escolha.value; };
+    const usuario = el('input', { type: 'text', className: 'campo', placeholder: '@usuario', value: cadastro.usuario, maxLength: 31 });
+    usuario.oninput = () => { cadastro.usuario = usuario.value; };
+    const email = el('input', { type: 'email', className: 'campo', placeholder: 'seu-agente@muse.ai', value: cadastro.museEmail, maxLength: 100 });
+    email.oninput = () => { cadastro.museEmail = email.value; };
+    const salvar = botao('Adicionar conta', 'azul pequeno', (ev) => comBotao(ev.currentTarget, async () => {
+      if (!escolha.value || !usuario.value.trim()) return avisar('Escolha a modelo e informe o @ da conta.');
+      const conta = await postar('/api/muse/contas', { modeloId: escolha.value, usuario: usuario.value, ...(email.value.trim() ? { museEmail: email.value } : {}) });
+      contas = [...(contas ?? []).filter((c) => c.id !== conta.id), conta];
+      cadastro.usuario = '';
+      cadastro.museEmail = '';
+      gravarLocal('museConta', conta.id);
+      render();
+      avisar(conta.museEmail ? 'Conta e endereço Muse Mail cadastrados.' : 'Conta cadastrada. Configure o endereço Muse Mail para enviar pedidos.');
+    }), { disabled: !estado.modelos.length || contas === null || !window.controleMuse });
+    return el('details', { className: 'bloco-inspetor', open: !ativo },
+      el('summary', { className: 'rotulo clicavel', textContent: 'Adicionar conta' }),
+      el('div', { className: 'pilha gap-2 mt-2' }, estado.modelos.length ? el('div', { className: 'linha-form gap-2' },
+        el('label', { className: 'pilha gap-1' }, el('span', { className: 'suave pequeno-texto', textContent: 'Modelo' }), escolha),
+        el('label', { className: 'pilha gap-1' }, el('span', { className: 'suave pequeno-texto', textContent: 'Instagram' }), usuario),
+        el('label', { className: 'pilha gap-1' }, el('span', { className: 'suave pequeno-texto', textContent: 'Muse Mail (opcional)' }), email), salvar)
+        : el('span', { className: 'suave', textContent: 'Cadastre uma modelo em Ajustes primeiro.' })));
+  }
+
+  function cadastroEmail(conta, render) {
+    const endereco = el('input', { type: 'email', className: 'campo', placeholder: 'seu-agente@muse.ai', value: conta.museEmail ?? '', maxLength: 100 });
+    const salvar = botao('Salvar endereço', 'pequeno', (ev) => comBotao(ev.currentTarget, async () => {
+      const salvo = await postar('/api/muse/contas', { usuario: conta.usuario, modeloId: conta.modeloId, museEmail: endereco.value });
+      contas = contas.map((c) => c.id === salvo.id ? salvo : c);
+      render();
+      avisar('Endereço Muse Mail atualizado.');
+    }));
+    return el('div', { className: 'pilha gap-2' },
+      el('div', { className: 'linha-form gap-2' }, el('span', { className: 'rotulo', textContent: 'Muse Mail' }), endereco, salvar),
+      el('span', { className: 'suave pequeno-texto', textContent: 'No Muse do celular, peça para criar seu endereço @muse.ai e verifique o e-mail do qual você enviará as instruções. Depois cole o endereço do agente aqui.' }));
+  }
+
+  function painelDaConta(conta) {
+    const r = rascunho(conta);
+    const instrucoes = el('textarea', { className: 'campo', rows: 7, value: r.texto, placeholder: 'Escreva o que quer pedir ao Muse...', maxLength: 20000 });
+    instrucoes.dataset.livre = 'true';
+    const enviar = botao(conta.museEmail ? 'Preparar e-mail ao Muse' : 'Copiar e abrir sessão protegida', 'azul', (ev) => comBotao(ev.currentTarget, () => enviarPedido(conta, instrucoes.value.trim())), { disabled: !r.texto.trim(), icone: 'copiar' });
+    function definirTexto(texto) {
+      r.texto = texto;
+      instrucoes.value = texto;
+      enviar.disabled = !texto.trim();
+    }
+    instrucoes.oninput = () => { r.texto = instrucoes.value; enviar.disabled = !r.texto.trim(); };
+    const preset = (titulo, texto, classe = 'pequeno neutro') => botao(titulo, classe, () => definirTexto(texto));
+    const data = el('input', { type: 'date', className: 'campo', value: r.data });
+    data.dataset.livre = 'true';
+    data.onchange = () => { r.data = data.value; definirTexto(instrucaoPost(conta, r)); };
+    const hora = el('input', { type: 'time', className: 'campo', value: r.hora });
+    hora.dataset.livre = 'true';
+    hora.onchange = () => { r.hora = hora.value; definirTexto(instrucaoPost(conta, r)); };
+    const destino = el('select', { className: 'campo' }, ...['Feed', 'Stories', 'Reels'].map(d => el('option', { value: d, textContent: d })));
+    destino.value = r.destino;
+    destino.onchange = () => { r.destino = destino.value; definirTexto(instrucaoPost(conta, r)); };
+    const agendar = botao('Preparar publicação', 'pequeno neutro', () => definirTexto(instrucaoPost(conta, r)));
+    const atalhos = el('div', { className: 'linha-form gap-2 quebra' },
+      preset('Métricas dos Reels', `Analise os Reels de @${conta.usuario} de hoje e dos últimos sete dias usando os insights oficiais. Mostre desempenho por vídeo, retenção, tempo médio, alcance, visualizações, compartilhamentos, salvamentos, engajamento e sugestões. Identifique dados indisponíveis.`),
+      preset('Alertas de desempenho', `Crie um monitor de @${conta.usuario} e me avise no Muse se houver queda relevante de alcance, retenção ou engajamento, crescimento anormal ou problemas de publicação. Compare com a média recente, explique a origem dos dados e não invente métricas.`),
+      preset('Relatório de hoje', instrucaoRelatorio(conta.usuario, false, zona(), Boolean(conta.museEmail))));
+    const configurarRelatorio = botao('Configurar relatório diário', 'azul pequeno', (ev) => comBotao(ev.currentTarget, async () => {
+      const texto = instrucaoRelatorio(conta.usuario, true, zona(), Boolean(conta.museEmail));
+      definirTexto(texto);
+      await enviarPedido(conta, texto);
+    }), { icone: 'posts' });
+    const relatorio = el('section', { className: 'cartao pilha gap-2' },
+      el('div', { className: 'linha-form' }, el('h2', { className: 'm-0', textContent: 'Relatório diário' }), el('span', { className: 'cresce' }), el('span', { className: 'etiqueta', textContent: '21h · todos os dias' })),
+      el('span', { className: 'suave pequeno-texto', textContent: `Fuso: ${zona()}. Desempenho por conta e publicação, comparação com 7 dias, retenção, alertas e plano para amanhã.` }),
+      el('div', { className: 'linha-form gap-2' }, configurarRelatorio, botao('Ver pedido', 'pequeno neutro', () => definirTexto(instrucaoRelatorio(conta.usuario, true, zona(), Boolean(conta.museEmail))))),
+      el('span', { className: 'suave pequeno-texto', textContent: conta.museEmail ? 'Envie o pedido pelo e-mail verificado e confira a tarefa recorrente em Próximos (Upcoming) no Muse do celular. Peça a entrega do relatório por e-mail.' : 'Cole o pedido no Muse e confirme a tarefa recorrente em Próximos (Upcoming).' }));
+    const chat = el('section', { className: 'cartao pilha gap-3' },
+      el('h2', { className: 'm-0', textContent: `Pedidos ao Muse · @${conta.usuario}` }), atalhos,
+      el('div', { className: 'linha-form gap-2 alinha-base quebra' },
+        el('label', { className: 'pilha gap-1' }, el('span', { className: 'suave pequeno-texto', textContent: 'Data' }), data),
+        el('label', { className: 'pilha gap-1' }, el('span', { className: 'suave pequeno-texto', textContent: 'Hora' }), hora),
+        el('label', { className: 'pilha gap-1' }, el('span', { className: 'suave pequeno-texto', textContent: 'Destino' }), destino), agendar),
+      instrucoes, el('div', { className: 'linha-form' }, enviar, botao('Abrir chat oficial', 'neutro', (ev) => comBotao(ev.currentTarget, () => abrirChat(conta)))),
+      el('span', { className: 'suave pequeno-texto', textContent: conta.museEmail ? 'O rascunho abre no seu cliente de e-mail. Respostas por e-mail e aprovações podem ser revisadas no Muse do celular.' : 'A sessão protegida impede o login caso a Meta tente acessar o Instagram. O Muse Mail funciona sem esse redirecionamento.' }));
+    return el('div', { className: 'pilha gap-3' }, el('div', { className: 'duas-colunas' }, chat, relatorio), painelMidias(conta, r));
+  }
+
+  function painelMidias(conta, r) {
+    const itens = estado.itens.filter((i) => i.c.modeloId === conta.modeloId && arquivoLocalDisponivel(i) && i.etapa !== 'reprovada'
+      && (DESTINOS_APP.ehFoto(i.nome) || ehVideo(i.nome)) && !(i.formatos?.length && i.formatos.every((f) => f === 'sheets')))
+      .slice().sort((a, b) => Date.parse(b.c.criadoEm) - Date.parse(a.c.criadoEm));
+    const porChave = new Map(itens.map((i) => [chaveDe(i), i]));
+    for (const chave of [...r.marcados]) if (!porChave.has(chave)) { r.marcados.delete(chave); r.preparado = null; }
+    const grade = el('div', { className: 'grade-sheets col-84 maxh-240' });
+    const barra = el('div', { className: 'linha-form gap-2 quebra' });
+    const mais = botao('Mostrar mais', 'pequeno', () => { r.limite += 60; desenharGrade(); });
+    const preparar = botao('Preparar anexos', 'azul', (ev) => comBotao(ev.currentTarget, async () => {
+      const selecionados = [...r.marcados].map((chave) => porChave.get(chave)).filter(Boolean);
+      const resposta = await window.controleMuse.preparar(conta.id, selecionados.map((i) => ({ taskId: i.c.taskId, nome: i.nome })));
+      if (resposta.erro) throw new Error(resposta.erro);
+      r.preparado = resposta;
+      desenharBarra();
+      avisar(conta.museEmail ? 'Anexos preparados. Abra a pasta e arraste os arquivos para o rascunho de e-mail.' : 'Anexos preparados. Abra o chat protegido ou use a pasta.');
+    }), { icone: 'clipe' });
+    function desenharBarra() {
+      const qtd = r.marcados.size;
+      preparar.disabled = !qtd || !window.controleMuse;
+      const drag = r.preparado && !conta.museEmail ? el('button', { type: 'button', className: 'btn neutro', draggable: true, textContent: `Arraste ${r.preparado.quantidade} anexo(s) para o chat` }) : null;
+      if (drag) drag.ondragstart = (ev) => { ev.preventDefault(); window.controleMuse.arrastar(conta.id, r.preparado.token); };
+      trocarFilhos(barra, el('span', { className: 'suave pequeno-texto', textContent: `${qtd}/${MAX_ANEXOS} selecionados` }), preparar,
+        qtd ? botao('Limpar', 'pequeno neutro', () => { r.marcados.clear(); r.preparado = null; desenharGrade(); }) : null,
+        drag, r.preparado ? botao('Abrir pasta dos anexos', 'pequeno neutro', (ev) => comBotao(ev.currentTarget, async () => {
+          const resposta = await window.controleMuse.pasta(conta.id, r.preparado.token);
+          if (resposta.erro) throw new Error(resposta.erro);
+        }), { icone: 'pasta' }) : null);
+    }
+    function desenharGrade() {
+      const filtrados = itens.filter((i) => r.tipo === 'tudo' || (r.tipo === 'video' ? ehVideo(i.nome) : DESTINOS_APP.ehFoto(i.nome)));
+      const cards = filtrados.slice(0, r.limite).map((i) => {
+        const chave = chaveDe(i);
+        const miniatura = ehVideo(i.nome) ? miniaturaVideo(urlMiniatura(i), urlDe(i), { classe: 'miniatura-quadro' }) : el('img', { src: urlMiniatura(i), alt: '', loading: 'lazy' });
+        const b = el('button', { type: 'button', className: 'sheet-opcao', title: i.nome }, miniatura,
+          el('span', { className: 'nome-opcao t-xxs', textContent: i.nome }));
+        b.setAttribute('aria-pressed', String(r.marcados.has(chave)));
+        b.onclick = () => {
+          if (r.marcados.has(chave)) r.marcados.delete(chave);
+          else if (r.marcados.size < MAX_ANEXOS) r.marcados.add(chave);
+          else return avisar(`Escolha até ${MAX_ANEXOS} mídias por vez.`);
+          r.preparado = null;
+          b.setAttribute('aria-pressed', String(r.marcados.has(chave)));
+          desenharBarra();
+        };
+        return b;
+      });
+      trocarFilhos(grade, ...cards);
+      grade.style.display = cards.length ? '' : 'none';
+      mais.hidden = filtrados.length <= r.limite;
+      desenharBarra();
+    }
+    const filtros = segmentado([['tudo', 'Tudo'], ['foto', 'Fotos'], ['video', 'Vídeos']], r.tipo, (v) => { r.tipo = v; r.limite = 60; desenharGrade(); });
+    desenharGrade();
+    return el('section', { className: 'cartao pilha gap-3' },
+      el('h2', { className: 'm-0', textContent: `Mídias · ${modelo(conta.modeloId)?.nome ?? ''}` }),
+      el('span', { className: 'suave pequeno-texto', textContent: 'Selecione fotos ou vídeos do acervo desta modelo para anexar ao pedido do Muse.' }),
+      filtros, grade, mais, barra,
+      !itens.length ? el('div', { className: 'suave pequeno-texto', textContent: 'Nenhuma mídia local desta modelo disponível.' }) : null,
+      !window.controleMuse ? el('span', { className: 'suave pequeno-texto', textContent: 'Abra o aplicativo desktop para preparar os anexos e usar sessões protegidas por conta.' }) : null);
+  }
+
+  Object.assign(window, { paginaMuse, pedidoRelatorioMuse: (conta, recorrente = true) => instrucaoRelatorio(conta.usuario, recorrente, zona(), Boolean(conta.museEmail)) });
+})();

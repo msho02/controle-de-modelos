@@ -9,7 +9,7 @@ const { EXT_CARROSSEL } = require('./carrosseis');
 function criarCarrosselNoFeed({ capturas, carrosseis, feed, modelos, entrega, relogio, lixeira }) {
   const iso = () => relogio().toISOString();
 
-  async function preparar({ taskId, nome, quantidade = 3, formatos, jeito }) {
+  async function preparar({ taskId, nome, quantidade = 3, formatos, jeito, motor }) {
     const achado = capturas.acharArquivo(taskId, nome);
     const a = achado?.a;
     if (!a || a.status !== 'salvo' || !EXT_CARROSSEL.test(a.nome)) {
@@ -36,7 +36,7 @@ function criarCarrosselNoFeed({ capturas, carrosseis, feed, modelos, entrega, re
         a.datas = { ...a.datas, aprovada: iso() };
         await capturas.salvar(c);
         const conjunto = await carrosseis.criar({
-          base: { taskId, nome, caminho: path.join(capturas.pastaDe(c), nome) }, modelo, quantidade, jeito,
+          base: { taskId, nome, caminho: path.join(capturas.pastaDe(c), nome) }, modelo, quantidade, jeito, motor,
         });
         try {
           return carrosseis.iniciar(conjunto.id);
