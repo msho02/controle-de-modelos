@@ -58,7 +58,8 @@
     document.documentElement.classList.toggle('privacidade-ativa', ligado);
     botao.setAttribute('aria-pressed', String(ligado));
     botao.title = ligado ? 'Mostrar imagens e nomes' : 'Desfocar imagens e nomes';
-    botao.querySelector('span').textContent = ligado ? 'Blur ligado' : 'Blur';
+    botao.setAttribute('aria-label', ligado ? 'Mostrar imagens e nomes' : 'Ocultar imagens e nomes');
+    botao.querySelector('span').textContent = ligado ? 'Oculto' : 'Privacidade';
     observar.disconnect();
     if (ligado) {
       aplicar();

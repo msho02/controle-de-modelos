@@ -12,3 +12,33 @@
   background: var(--preench2);
   border-color: var(--texto2);
 }
+.privacidade-toggle {
+  flex: none;
+  gap: 8px;
+  padding: 9px 13px;
+  border: 1px solid var(--linha);
+  background: var(--preench);
+  transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
+}
+.privacidade-toggle:hover {
+  background: var(--preench2);
+}
+.privacidade-toggle .olho-risco {
+  display: none;
+}
+.privacidade-toggle[aria-pressed="true"] .olho-risco {
+  display: block;
+}
+.privacidade-toggle[aria-pressed="true"] {
+  color: var(--texto);
+  border-color: var(--texto2);
+}
+@media (max-width: 700px) {
+  .privacidade-toggle span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+}
