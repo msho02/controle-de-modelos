@@ -1,7 +1,11 @@
 // Service worker: baixa mídias aceitas pela extensão e entrega ao app local.
-const APP = 'http://127.0.0.1:4877';
+async function enderecoApp() {
+  const { destino } = await chrome.storage.local.get('destino');
+  return destino === 'vps' ? 'http://127.0.0.1:14877' : 'http://127.0.0.1:4877';
+}
 
 async function pingApp() {
+  const APP = await enderecoApp();
   try {
     const r = await fetch(`${APP}/api/insta/ping`);
     if (!r.ok) return false;
@@ -13,6 +17,7 @@ async function pingApp() {
 }
 
 async function mandar(envios) {
+  const APP = await enderecoApp();
   const res = { novos: 0, jaTinha: 0, erros: [] };
   for (const e of envios || []) {
     try {
