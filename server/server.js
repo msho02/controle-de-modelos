@@ -103,7 +103,7 @@ const semEscolhaDeArquivos = async () => { throw erro('Escolher arquivos do PC s
 // agora: função que devolve a data de agora (os testes podem trocar); vale para as regras de dia e hora do servidor.
 async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCodexCarrossel, abrirCodexGptImage, telegramApi, telegram: opcoesTelegram = {}, vip: opcoesVip = {}, abrirPasta = abrirNoExplorador, mostrarArquivo = mostrarNoExplorador, lixeira = mandarParaLixeira, videos: opcoesVideos = {}, nuvem: opcoesNuvem = {}, ffmpeg: opcoesFfmpeg = {}, comandoPrimeirosPassos, pollo: opcoesPollo = {}, polloSite: opcoesPolloSite = {}, gerarImagem, escritorRealsnap, escolherPasta = semEscolhaDePasta, escolherArquivos = semEscolhaDeArquivos, limiteCodex, sorteioPrevias, escritorPrevias } = {}) {
   // Os programas do FFmpeg são do PC; só os testes passam outros (opcoesFfmpeg).
-  const biblioteca = raiz ?? path.join(__dirname, '..', 'biblioteca');
+  const biblioteca = raiz ?? process.env.CONTROLE_BIBLIOTECA ?? path.join(__dirname, '..', 'biblioteca');
   aplicarImportacaoPendente(biblioteca);
   ffmpeg.configurar(opcoesFfmpeg);
   const temporarios = path.join(biblioteca, '.tmp');
