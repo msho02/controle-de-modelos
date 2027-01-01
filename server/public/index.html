@@ -4545,8 +4545,28 @@ function paginaBiblioteca() {
         estado.selecao.clear();
         desenhar();
       }),
-      botao('Abrir pasta', '', () => abrirPasta(estado.modeloAtivo), { icone: 'pasta' })),
+      botao('Abrir pasta', '', () => abrirPasta(estado.modeloAtivo), { icone: 'pasta' }),
+      botao('Importar biblioteca ZIP', '', importarBibliotecaZip)),
     el('div', {}, paginas[estado.abaBiblioteca]()));
+}
+
+function importarBibliotecaZip() {
+  const entrada = el('input', { type: 'file', accept: '.zip,application/zip', hidden: true });
+  entrada.onchange = async () => {
+    const arquivo = entrada.files[0];
+    if (!arquivo) return;
+    const confirmar = botao('Importar ZIP', 'azul', () => comBotao(confirmar, async () => {
+      const resultado = await enviarArquivo('/api/biblioteca/importar-zip', arquivo);
+      folha('Biblioteca preparada', [
+        el('p', { textContent: `${resultado.arquivos} arquivos validados. Feche e abra o Controle para concluir a troca. A biblioteca anterior será guardada em backup.` }),
+      ], [botao('Entendi', 'azul', () => $('formulario').close())]);
+    }));
+    folha('Importar biblioteca', [
+      el('p', { textContent: `Arquivo: ${arquivo.name}` }),
+      el('p', { className: 'suave', textContent: 'Ao reiniciar, o ZIP substituirá a biblioteca atual, incluindo configurações e vínculos. A biblioteca anterior ficará em backup. Importe apenas arquivos de confiança.' }),
+    ], [botao('Cancelar', 'neutro', () => $('formulario').close()), confirmar]);
+  };
+  entrada.click();
 }
 
 function paginaFotos() {

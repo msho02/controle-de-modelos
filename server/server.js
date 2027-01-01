@@ -66,6 +66,7 @@ const { rotasInsta } = require('./rotas/insta');
 const { criarInsta } = require('./insta');
 const { rotasCodex } = require('./rotas/codex');
 const { erro } = require('./base');
+const { aplicarImportacaoPendente, criarImportacaoBiblioteca } = require('./importar-biblioteca');
 
 const PORTA = 4877;
 
@@ -102,8 +103,9 @@ const semEscolhaDeArquivos = async () => { throw erro('Escolher arquivos do PC s
 // agora: função que devolve a data de agora (os testes podem trocar); vale para as regras de dia e hora do servidor.
 async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCodexCarrossel, abrirCodexGptImage, telegramApi, telegram: opcoesTelegram = {}, vip: opcoesVip = {}, abrirPasta = abrirNoExplorador, mostrarArquivo = mostrarNoExplorador, lixeira = mandarParaLixeira, videos: opcoesVideos = {}, nuvem: opcoesNuvem = {}, ffmpeg: opcoesFfmpeg = {}, comandoPrimeirosPassos, pollo: opcoesPollo = {}, polloSite: opcoesPolloSite = {}, gerarImagem, escritorRealsnap, escolherPasta = semEscolhaDePasta, escolherArquivos = semEscolhaDeArquivos, limiteCodex, sorteioPrevias, escritorPrevias } = {}) {
   // Os programas do FFmpeg são do PC; só os testes passam outros (opcoesFfmpeg).
-  ffmpeg.configurar(opcoesFfmpeg);
   const biblioteca = raiz ?? path.join(__dirname, '..', 'biblioteca');
+  aplicarImportacaoPendente(biblioteca);
+  ffmpeg.configurar(opcoesFfmpeg);
   const temporarios = path.join(biblioteca, '.tmp');
   await fsp.rm(temporarios, { recursive: true, force: true });
   await fsp.mkdir(temporarios, { recursive: true });
@@ -266,7 +268,9 @@ async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCod
   const versaoDados = () => capturas.versao() + versaoPosts;
   const muse = criarMuse({ arquivo: path.join(biblioteca, 'muse.json'), biblioteca, modelos, capturas });
   const metricasMuse = criarMetricasMuse({ arquivo: path.join(biblioteca, 'muse-metricas.json'), muse });
+  const importarBiblioteca = criarImportacaoBiblioteca(biblioteca);
   const rotas = juntarRotas(
+    { 'POST /api/biblioteca/importar-zip': async ({ req }) => importarBiblioteca(req) },
     rotasVersao,
     rotasMuse({ muse, metricas: metricasMuse }),
     rotasPrevias({ previasEstrelas, botPrevias, nuvem, entrega, capturas, existeModelo }),
