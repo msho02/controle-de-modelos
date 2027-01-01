@@ -34,15 +34,32 @@
   }
 
   async function abrirChat(conta, texto) {
-    if (!window.controleMuse) throw new Error('Use o aplicativo desktop para abrir a sessão protegida do Muse.');
+    if (!window.controleMuse) {
+      if (texto) await copiarTextoMuse(texto);
+      window.open('https://muse.ai/', '_blank', 'noopener,noreferrer');
+      return;
+    }
     const resposta = await window.controleMuse.abrir(conta.id, texto);
     if (resposta.erro) throw new Error(resposta.erro);
     if (texto) avisar('Mensagem copiada. Cole no chat do Muse e envie para confirmar o pedido.');
   }
 
+  async function copiarTextoMuse(texto) {
+    try { await navigator.clipboard.writeText(texto); }
+    catch { throw new Error('Não consegui copiar. Selecione o texto do pedido e copie manualmente.'); }
+  }
+
   async function enviarPedido(conta, texto) {
     if (!conta.museEmail) return abrirChat(conta, texto);
-    if (!window.controleMuse) throw new Error('Abra o aplicativo desktop para preparar o e-mail ao Muse.');
+    if (!window.controleMuse) {
+      await copiarTextoMuse(texto);
+      const corpo = texto.length < 1500 ? texto : 'Cole aqui o pedido copiado do Controle de Modelos.';
+      const link = document.createElement('a');
+      link.href = 'mailto:' + encodeURIComponent(conta.museEmail) + '?subject=' + encodeURIComponent('Pedido ao Muse · @' + conta.usuario) + '&body=' + encodeURIComponent(corpo);
+      link.click();
+      avisar('Pedido copiado. Envie pelo seu e-mail verificado no Muse.');
+      return;
+    }
     const resposta = await window.controleMuse.email(conta.id, texto);
     if (resposta.erro) throw new Error(resposta.erro);
     avisar('Rascunho preparado. Revise o destinatário, anexe as mídias escolhidas e envie pelo seu e-mail verificado no Muse.');
@@ -86,7 +103,7 @@
           }))) : null,
         ativo ? cadastroEmail(ativo, render) : null,
         formulario,
-        !window.controleMuse ? el('span', { className: 'suave pequeno-texto', textContent: 'Abra o aplicativo desktop para usar uma sessão protegida do Muse por conta.' }) : null,
+
         falha ? el('div', { className: 'aviso-erro' }, falha, botao('Tentar novamente', 'pequeno', () => carregar(render))) : null);
       trocarFilhos(raiz, conexao, ativo ? painelDaConta(ativo) : el('div', { className: 'cartao suave', textContent: contas === null && !falha ? 'Carregando contas…' : 'Cadastre a primeira conta para preparar conteúdo e conversar com o Muse.' }));
     };
@@ -113,7 +130,7 @@
       gravarLocal('museConta', conta.id);
       render();
       avisar(conta.museEmail ? 'Conta e endereço Muse Mail cadastrados.' : 'Conta cadastrada. Configure o endereço Muse Mail para enviar pedidos.');
-    }), { disabled: !estado.modelos.length || contas === null || !window.controleMuse });
+    }), { disabled: !estado.modelos.length || contas === null });
     return el('details', { className: 'bloco-inspetor', open: !ativo },
       el('summary', { className: 'rotulo clicavel', textContent: 'Adicionar conta' }),
       el('div', { className: 'pilha gap-2 mt-2' }, estado.modelos.length ? el('div', { className: 'linha-form gap-2' },
@@ -194,6 +211,12 @@
     const mais = botao('Mostrar mais', 'pequeno', () => { r.limite += 60; desenharGrade(); });
     const preparar = botao('Preparar anexos', 'azul', (ev) => comBotao(ev.currentTarget, async () => {
       const selecionados = [...r.marcados].map((chave) => porChave.get(chave)).filter(Boolean);
+      if (!window.controleMuse) {
+        r.preparado = { quantidade: selecionados.length, arquivos: selecionados.map((i) => ({ nome: i.nome, url: urlDe(i) })) };
+        desenharBarra();
+        avisar('Anexos prontos para baixar e adicionar ao e-mail.');
+        return;
+      }
       const resposta = await window.controleMuse.preparar(conta.id, selecionados.map((i) => ({ taskId: i.c.taskId, nome: i.nome })));
       if (resposta.erro) throw new Error(resposta.erro);
       r.preparado = resposta;
@@ -202,12 +225,13 @@
     }), { icone: 'clipe' });
     function desenharBarra() {
       const qtd = r.marcados.size;
-      preparar.disabled = !qtd || !window.controleMuse;
-      const drag = r.preparado && !conta.museEmail ? el('button', { type: 'button', className: 'btn neutro', draggable: true, textContent: `Arraste ${r.preparado.quantidade} anexo(s) para o chat` }) : null;
+      preparar.disabled = !qtd;
+      const drag = window.controleMuse && r.preparado && !conta.museEmail ? el('button', { type: 'button', className: 'btn neutro', draggable: true, textContent: `Arraste ${r.preparado.quantidade} anexo(s) para o chat` }) : null;
       if (drag) drag.ondragstart = (ev) => { ev.preventDefault(); window.controleMuse.arrastar(conta.id, r.preparado.token); };
       trocarFilhos(barra, el('span', { className: 'suave pequeno-texto', textContent: `${qtd}/${MAX_ANEXOS} selecionados` }), preparar,
         qtd ? botao('Limpar', 'pequeno neutro', () => { r.marcados.clear(); r.preparado = null; desenharGrade(); }) : null,
-        drag, r.preparado ? botao('Abrir pasta dos anexos', 'pequeno neutro', (ev) => comBotao(ev.currentTarget, async () => {
+        drag, ...(r.preparado?.arquivos ?? []).map((a) => el('a', { className: 'btn pequeno', href: a.url, download: a.nome, textContent: 'Baixar ' + a.nome })),
+        window.controleMuse && r.preparado ? botao('Abrir pasta dos anexos', 'pequeno neutro', (ev) => comBotao(ev.currentTarget, async () => {
           const resposta = await window.controleMuse.pasta(conta.id, r.preparado.token);
           if (resposta.erro) throw new Error(resposta.erro);
         }), { icone: 'pasta' }) : null);
@@ -242,7 +266,7 @@
       el('span', { className: 'suave pequeno-texto', textContent: 'Selecione fotos ou vídeos do acervo desta modelo para anexar ao pedido do Muse.' }),
       filtros, grade, mais, barra,
       !itens.length ? el('div', { className: 'suave pequeno-texto', textContent: 'Nenhuma mídia local desta modelo disponível.' }) : null,
-      !window.controleMuse ? el('span', { className: 'suave pequeno-texto', textContent: 'Abra o aplicativo desktop para preparar os anexos e usar sessões protegidas por conta.' }) : null);
+      !window.controleMuse ? el('span', { className: 'suave pequeno-texto', textContent: 'Baixe os anexos e adicione-os ao e-mail pelo seu dispositivo.' }) : null);
   }
 
   Object.assign(window, { paginaMuse, pedidoRelatorioMuse: (conta, recorrente = true) => instrucaoRelatorio(conta.usuario, recorrente, zona(), Boolean(conta.museEmail)) });

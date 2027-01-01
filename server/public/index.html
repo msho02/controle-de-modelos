@@ -1264,7 +1264,7 @@
 <script src="/gpt-image.js?v=4"></script>
 <script src="/chart.umd.min.js"></script>
 <script src="/muse-metricas.js?v=3"></script>
-<script src="/muse.js?v=4"></script>
+<script src="/muse.js?v=5"></script>
 <script src="/triagem.js"></script>
 <script src="/vip.js"></script>
 <script src="/letras-vip.js"></script>
@@ -6178,6 +6178,15 @@ async function tentarDeNovoPollo(taskId) {
 
 // Site da Pollo: abre a janela do app, procura a parte no histórico e reenvia uma parte que não se sabe se foi enviada.
 async function abrirSitePollo(vaga = null) {
+  if (!window.controleMuse) {
+    try {
+      await postar('/api/pollo/site/abrir', vaga ? { vaga } : {});
+    } catch {
+      window.open('https://pollo.ai/', '_blank', 'noopener,noreferrer');
+      avisar('Entre na Pollo no navegador. A automação do site exige a janela desktop; use a API da Pollo na VPS.');
+    }
+    return;
+  }
   try {
     await postar('/api/pollo/site/abrir', vaga ? { vaga } : {});
   } catch (e) { avisarErro(e.message); }
