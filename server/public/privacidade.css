@@ -1,0 +1,14 @@
+.privacidade-ativa img,
+.privacidade-ativa video,
+.privacidade-ativa .nome-oculto,
+.privacidade-ativa .campo-oculto {
+  filter: blur(12px);
+}
+.privacidade-ativa .nome-oculto,
+.privacidade-ativa .campo-oculto {
+  user-select: none;
+}
+#privacidade-toggle[aria-pressed="true"] {
+  background: var(--preench2);
+  border-color: var(--texto2);
+}
