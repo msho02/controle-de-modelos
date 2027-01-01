@@ -9,7 +9,8 @@ const ARQUIVO_PUBLICO = /^\/([\w.-]+\.(?:js|css))$/;
 // Só foto e vídeo saem da biblioteca pela rota /biblioteca/ (um .html ou .js vindo de um ZIP não roda no app).
 const MIDIA_BIBLIOTECA = new Set(['.png', '.jpg', '.jpeg', '.webp', '.gif', '.mp4', '.webm', '.mov', '.m4v', '.mkv', '.avi']);
 
-// A extensão do Instagram (id fixo) é a única de fora que pode gravar, e só na rota de receber.
+// Apenas as extensões cadastradas podem enviar mídia pela rota de recebimento.
+const ORIGEM_MEDIABUYER = 'chrome-extension://amefapjceamjcflegdbdfohnpafaafod';
 const ORIGEM_EXTENSAO_INSTA = 'chrome-extension://adnegoemfammfffaidfdcdnheijjdcfe';
 
 // Junta as tabelas de rotas de cada assunto. Dois assuntos com a mesma rota é erro de quem programou.
@@ -95,7 +96,7 @@ function criarDespacho({ rotas, espelho, nuvem, biblioteca, aoTerminarPost = () 
 
       if (req.method === 'POST') {
         const origem = req.headers.origin;
-        const daExtensao = origem === ORIGEM_EXTENSAO_INSTA && url.pathname === '/api/insta/receber';
+        const daExtensao = (origem === ORIGEM_EXTENSAO_INSTA || origem === ORIGEM_MEDIABUYER) && url.pathname === '/api/insta/receber';
         const origemEsperada = origemTailscale ?? `http://${anfitriao}`;
         if ((origemTailscale && origem !== origemEsperada) || (origem && origem !== origemEsperada && !daExtensao)) {
           return responder(res, 403, { erro: 'Origem não permitida' });
