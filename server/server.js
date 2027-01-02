@@ -29,6 +29,7 @@ const { criarCarrosseis } = require('./carrosseis');
 const { criarVagasCodex } = require('./codex-vagas');
 const codex = require('./codex');
 const { criarGptImage } = require('./gpt-image');
+const { criarFlow } = require('./flow');
 const claude = require('./claude');
 const { criarEscritor, escritorFalso } = require('./semana-previas');
 const { criarPrimeirosPassos } = require('./primeiros-passos');
@@ -155,6 +156,8 @@ async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCod
     grupoExiste,
   });
   await capturas.carregar();
+  const flow = criarFlow({ pasta: process.env.CONTROLE_FLOW_INBOX, referencias: process.env.CONTROLE_FLOW_REFERENCIAS, arquivo: path.join(biblioteca, 'flow-importados.json'),
+    capturas, existeModelo, grupoExiste, formatosValidos: DESTINOS_APP.IDS });
   const camuflagem = criarCamuflagem({ biblioteca, originais, capturas, existeModelo, formatosValidos: DESTINOS_APP.IDS, ffmpeg });
   // RealSnap antes do carrossel: a identidade (o Sheet) que o carrossel usa vem dele.
   // Ideias salvas: cada foto de referência escrita pelo RealSnap, com o prompt (biblioteca/ideias.json).
@@ -293,8 +296,11 @@ async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCod
     rotasVip({ botVip }),
     rotasInsta({ insta, originais, capturas, existeModelo, emUso: emUsoOriginal, aLixeira: (caminho) => lixeira(caminho, false) }),
     rotasCodex({ codex, vagas: vagasCodex, carrosseis, realsnap, gptImage }),
+    flow.rotas,
   );
-  servidor.on('request', criarDespacho({ rotas, espelho, nuvem, biblioteca, aoTerminarPost: () => { versaoPosts++; } }));
+  const despachar = criarDespacho({ rotas, espelho, nuvem, biblioteca, aoTerminarPost: () => { versaoPosts++; } });
+  servidor.on('request', (req, res) => { if (!flow.httpFlow(req, res)) despachar(req, res); });
+  servidor.on('upgrade', flow.upgrade);
 
   // Para tudo o que roda sozinho e espera o que for assíncrono terminar. Pode ser chamado mais de uma vez.
   let relogioPreviasLocal = null;
@@ -311,6 +317,7 @@ async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCod
     videos.parar();
     polloSite.parar();
     nuvem.parar();
+    flow.parar();
     clearInterval(relogioPreviasLocal);
     await postagemLocal;
     telegram.parar();

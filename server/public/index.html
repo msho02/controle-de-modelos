@@ -1381,6 +1381,12 @@
  .studio-com-historico .studio-bar {gap:5px;padding:5px}
  .studio-com-historico .studio-hud-toggle {font-size:11px;padding-inline:6px}
 }
+.flow-inbox {display:flex;flex-wrap:wrap;gap:12px;align-items:start}
+.flow-download {display:flex;flex-direction:column;gap:6px;max-width:220px;border:1px solid transparent;padding:5px;background:var(--cartao2);color:var(--texto);text-align:start;border-radius:10px;cursor:pointer}
+.flow-download img {height:auto;width:auto;max-height:190px;max-width:100%;object-fit:contain;border-radius:7px}
+.flow-download[aria-pressed="true"] {border-color:var(--azul);outline:2px solid var(--azul)}
+.flow-download:disabled {opacity:.75;cursor:default}
+.flow-nome {font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 </style></head>
 <body>
 <header class="barra" id="barra">
@@ -3125,10 +3131,138 @@ function destinoDoLote(modeloId) {
 }
 const guardarDestinoDoLote = (modeloId) => gravarLocal('destino-lote-' + (modeloId ?? 'todas'), estado.destinoFila);
 
+function abrirFlowPrivado(dados) {
+  if (!dados?.browserAtivo) return avisarErro('O navegador da VPS está indisponível.');
+  window.open(dados.browserUrl, '_blank', 'noopener,noreferrer');
+}
+
+function ajustesFlows() {
+  const estadoBox = el('div', { className: 'suave pequeno-texto', textContent: 'Verificando sessão…' });
+  let dados;
+  const abrir = botao('Conectar Google · Abrir Flow', 'azul', () => abrirFlowPrivado(dados), { disabled: true, icone: 'esquerda' });
+  const consultar = async () => {
+    try {
+      dados = await ler('/api/flow');
+      abrir.disabled = !dados.browserAtivo;
+      estadoBox.textContent = !dados.instalado ? 'Sessão indisponível nesta instalação.'
+        : dados.browserAtivo ? 'Navegador da VPS disponível. Entre com sua conta Google no próprio Flow.' : 'Aguardando o navegador da VPS.';
+    } catch (e) { estadoBox.textContent = e.message; }
+  };
+  const painel = el('section', { className: 'cartao pilha' },
+    el('h2', { textContent: 'Google Flow' }),
+    estadoBox,
+    el('div', { className: 'linha-form' }, abrir, botao('Verificar sessão', 'neutro', consultar)),
+    el('p', { className: 'suave pequeno-texto', textContent: 'A sessão usa um Chrome privado da VPS. Faça o login diretamente na página real do Google. As imagens baixadas no navegador aparecem em Criar › Google Flow.' }),
+    botao('Ir para Criar · Flow', 'neutro', () => { estado.modoGerar = 'flow'; gravarLocal('modoGerar', 'flow'); irPara('gerar'); }));
+  consultar();
+  return painel;
+}
+
+function paginaFlow(modos, modeloId) {
+  const selecao = new Set();
+  const { destinos, grupoSheet, destino } = destinoEGrupo(modeloId, () => atualizarBotao());
+  let dados = null;
+  let ultimo = '';
+  let importando = false;
+  let consultando = false;
+  const lista = el('div', { className: 'flow-inbox' });
+  const estadoBox = el('span', { className: 'suave pequeno-texto', textContent: 'Verificando sessão…' });
+  const nota = el('textarea', { className: 'campo', rows: 2, placeholder: 'Prompt ou nota das imagens (opcional)' });
+  nota.dataset.livre = '1';
+  const abrir = botao('Abrir Google Flow', 'azul', () => abrirFlowPrivado(dados), { disabled: true, icone: 'gerar' });
+  const arquivoReferencia = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', multiple: true, hidden: true });
+  const enviarReferencia = botao('Preparar referências', 'neutro', () => arquivoReferencia.click(), { disabled: true, icone: 'enviar' });
+  arquivoReferencia.onchange = async () => {
+    const fotos = [...arquivoReferencia.files];
+    if (!fotos.length) return;
+    enviarReferencia.disabled = true;
+    try {
+      for (const foto of fotos) await enviarArquivo('/api/flow/referencia?nome=' + encodeURIComponent(foto.name), foto);
+      avisar('Referências disponíveis no navegador Flow em /var/lib/controle-flow-referencias.');
+    } catch (e) { avisarErro(e.message); }
+    finally { arquivoReferencia.value = ''; enviarReferencia.disabled = !dados?.referencias; }
+  };
+  const importar = botao('Enviar para Revisar', 'azul', async () => {
+    if (importando || !modeloId || !selecao.size || !destinos.length) return;
+    if (selecao.size > 30) return avisarErro('Escolha até 30 imagens por vez.');
+    importando = true;
+    atualizarBotao();
+    try {
+      const grupo = destinos.includes('sheets') ? await grupoSheet.resolver() : null;
+      const arquivos = dados.arquivos.filter(f => selecao.has(f.id) && !f.importado).map(({ nome,id }) => ({ nome,id }));
+      const r = await postar('/api/flow/importar', { modeloId, formatos: [...destinos], grupo, arquivos, prompt: nota.value });
+      const salvas = r.resultados.filter(x => x.salvo).length;
+      const erros = r.resultados.filter(x => x.erro);
+      const repetidas = r.resultados.filter(x => x.duplicado).length;
+      mensagem.textContent = [`${salvas} enviadas para Revisar`, repetidas ? `${repetidas} já importadas` : null,
+        ...erros.map(e => `${e.nome}: ${e.erro}`)].filter(Boolean).join(' · ');
+      selecao.clear();
+      ultimo = '';
+      await carregar();
+      avisar(mensagem.textContent);
+      await atualizar(true);
+    } catch (e) { mensagem.textContent = e.message; avisarErro(e.message); }
+    finally { importando = false; atualizarBotao(); }
+  }, { disabled: true, icone: 'check' });
+  const mensagem = el('div', { className: 'suave pequeno-texto' });
+  function atualizarBotao() {
+    importar.disabled = importando || !modeloId || !selecao.size || !destinos.length;
+    importar.lastChild.textContent = importando ? 'Importando…' : selecao.size ? `Enviar ${selecao.size} para Revisar` : 'Enviar para Revisar';
+  }
+  function desenharDownloads() {
+    const arquivos = dados?.arquivos ?? [];
+    for (const id of selecao) if (!arquivos.some(f => f.id === id && !f.importado)) selecao.delete(id);
+    trocarFilhos(lista, ...(arquivos.length ? arquivos.map(f => {
+      const img = el('img', { src: '/api/flow/imagem?' + new URLSearchParams({ nome: f.nome, id: f.id }), alt: f.nome, loading: 'lazy' });
+      const b = el('button', { type: 'button', className: 'flow-download', disabled: Boolean(f.importado), title: f.nome }, img,
+        el('span', { className: 'flow-nome', textContent: f.nome }),
+        f.importado ? el('span', { className: 'etiqueta feito', textContent: 'Importada · ' + (modelo(f.importado.modeloId)?.nome || 'Modelo') }) : null);
+      b.setAttribute('aria-pressed', String(selecao.has(f.id)));
+      b.onclick = () => {
+        if (selecao.has(f.id)) selecao.delete(f.id);
+        else selecao.add(f.id);
+        b.setAttribute('aria-pressed', String(selecao.has(f.id)));
+        atualizarBotao();
+      };
+      return b;
+    }) : [el('p', { className: 'suave pequeno-texto', textContent: 'Nenhum download ainda. Gere no Flow e use a opção de baixar a imagem.' })]));
+    atualizarBotao();
+  }
+  async function carregar() {
+    if (consultando) return;
+    consultando = true;
+    try {
+      dados = await ler('/api/flow');
+      abrir.disabled = !dados.browserAtivo;
+      enviarReferencia.disabled = !dados.referencias;
+      estadoBox.textContent = !dados.instalado ? 'Disponível na VPS instalada.'
+        : dados.browserAtivo ? 'Sessão privada disponível · os downloads aparecem automaticamente aqui.' : 'Navegador indisponível.';
+      const assinatura = JSON.stringify(dados.arquivos);
+      if (assinatura !== ultimo) { ultimo = assinatura; desenharDownloads(); }
+    } catch (e) { estadoBox.textContent = e.message; }
+    finally { consultando = false; }
+  }
+  const painel = el('div', { className: 'pilha' }, modos,
+    el('section', { className: 'cartao pilha' },
+      el('div', { className: 'linha-form' }, abrir, botao('Conectar conta', 'neutro', () => irParaAjustes('flow')), estadoBox),
+      el('p', { className: 'suave pequeno-texto', textContent: 'No Flow, escolha o Nano Banana disponível na sua conta, gere a imagem e faça o download. Selecione aqui as imagens que pertencem a ' + (modelo(modeloId)?.nome || 'uma modelo') + '.' }),
+      el('div', { className: 'linha-form' }, enviarReferencia, arquivoReferencia,
+        el('span', { className: 'suave pequeno-texto', textContent: 'No Flow, abra Upload media e escolha a pasta /var/lib/controle-flow-referencias.' })),
+      destino, nota, el('div', { className: 'linha-form' }, importar, botao('Atualizar downloads', 'neutro', carregar)),
+      mensagem, lista));
+  const poll = async () => {
+    if (!painel.isConnected) return;
+    await carregar();
+    if (painel.isConnected) setTimeout(poll, 3500);
+  };
+  setTimeout(poll, 0);
+  return painel;
+}
+
 function paginaGerar() {
-  const entrada = ['realsnap', 'reaproveitar', 'gpt-image'].includes(estado.modoGerar) ? estado.modoGerar : 'realsnap';
+  const entrada = ['realsnap', 'reaproveitar', 'gpt-image', 'flow'].includes(estado.modoGerar) ? estado.modoGerar : 'realsnap';
   estado.modoGerar = entrada;
-  const principal = segmentado([['realsnap', 'RealSnap'], ['reaproveitar', 'Reaproveitar'], ['gpt-image', 'GPT Image']], entrada, (v) => {
+  const principal = segmentado([['realsnap', 'RealSnap'], ['reaproveitar', 'Reaproveitar'], ['gpt-image', 'GPT Image'], ['flow', 'Google Flow']], entrada, (v) => {
     if (v === entrada) return;
     estado.modoGerar = v;
     gravarLocal('modoGerar', v);
@@ -3142,6 +3276,7 @@ function paginaGerar() {
     return el('div', { className: 'pilha' }, principal,
       el('div', { className: 'cartao pilha' }, el('h2', { textContent: 'Escolha a modelo' }), el('div', { className: 'chips' }, ...escolhas)));
   }
+  if (entrada === 'flow') return paginaFlow(principal, modeloId);
   if (entrada === 'gpt-image') return paginaGptImage(principal, modeloId);
   if (entrada === 'realsnap') return paginaRealsnap(principal, modeloId);
   return paginaReaproveitar(principal, modeloId);
@@ -10433,7 +10568,7 @@ const ABAS_AJUSTES = {
   importacao: ['Importação', paginaImportacaoBiblioteca], modelos: ['Modelos', paginaModelos], biblioteca: ['Biblioteca', paginaBiblioteca], sheets: ['Sheets', paginaSheets], entregaveis: ['Entregáveis', paginaEntregaveis],
   controle: ['Controle', ajustesControle],
   metas: ['Rotina', paginaMetas],
-  telegram: ['Telegram', ajustesTelegram], kie: ['KIE.ai', ajustesKie], pollo: ['Pollo', ajustesPollo], videos: ['Vídeos e edição', ajustesVideos],
+  telegram: ['Telegram', ajustesTelegram], kie: ['KIE.ai', ajustesKie], flow: ['Google Flow', ajustesFlows], pollo: ['Pollo', ajustesPollo], videos: ['Vídeos e edição', ajustesVideos],
 };
 // Uma aba de Ajustes que também é nome de página (hoje só "videos") continua levando à página; as outras levam à aba.
 const ehAbaDeAjustes = (id) => !!ABAS_AJUSTES[id] && !PAGINAS.some((p) => p.id === id);
@@ -10462,7 +10597,7 @@ function paginaAjustes() {
     }));
   return el('div', { className: 'pilha' },
     fileira('Arquivos', ['biblioteca', 'sheets', 'entregaveis', 'importacao']),
-    fileira('Configurar', ['modelos', 'metas', 'controle', 'telegram', 'kie', 'pollo', 'videos']),
+    fileira('Configurar', ['modelos', 'metas', 'controle', 'telegram', 'kie', 'flow', 'pollo', 'videos']),
     abas[estado.abaAjustes][1]());
 }
 
