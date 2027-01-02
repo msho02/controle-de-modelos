@@ -38,7 +38,7 @@ async function transporteSmtp(config, acesso) {
   });
 }
 
-function criarMuseMail({ arquivo, muse, transporte = transporteSmtp, outlook = criarOutlookOAuth() }) {
+function criarMuseMail({ arquivo, muse, carrosseis, transporte = transporteSmtp, outlook = criarOutlookOAuth() }) {
   let config = null;
   try {
     config = JSON.parse(fs.readFileSync(arquivo, 'utf8'));
@@ -151,7 +151,22 @@ function criarMuseMail({ arquivo, muse, transporte = transporteSmtp, outlook = c
     }
     if (typeof texto !== 'string' || !texto.trim() || texto.length > 20000) throw erro('Escreva um pedido de até 20.000 caracteres.');
     if (!Array.isArray(itens)) throw erro('Seleção de mídias inválida.');
-    const caminhos = itens.length ? muse.arquivosDaConta(conta.id, itens) : [];
+    const caminhos = [];
+    for (const item of itens) {
+      if (item?.carrosselId) {
+        const c = carrosseis.obter(item.carrosselId);
+        if (c.modeloId !== conta.modeloId || c.status !== 'aprovado' || c.ordem.length < 2) {
+          throw erro('Carrossel indisponível para esta conta.');
+        }
+        for (const foto of carrosseis.arquivosFeed(c)) {
+          const caminho = fs.realpathSync(foto.caminho);
+          caminhos.push(caminho);
+        }
+      } else {
+        caminhos.push(...muse.arquivosDaConta(conta.id, [item]));
+      }
+    }
+    if (new Set(caminhos).size !== caminhos.length || caminhos.length > 20) throw erro('Selecione até 20 arquivos distintos.');
     let total = 0;
     const anexos = caminhos.map((caminho, n) => {
       total += fs.statSync(caminho).size;

@@ -58,7 +58,7 @@
     if (!confirm(`Enviar para @${conta.usuario} · ${nomeModelo} (${conta.museEmail})?\n${arquivos.length} mídia(s) selecionada(s).`)) return null;
     const resposta = await postar('/api/muse/enviar', {
       contaId: conta.id, modeloId: conta.modeloId, usuario: conta.usuario, museEmail: conta.museEmail,
-      texto, fuso: zona(), itens: arquivos.map(i => ({ taskId: i.c.taskId, nome: i.nome })),
+      texto, fuso: zona(), itens: arquivos.map(i => i.carrosselId ? { carrosselId: i.carrosselId } : { taskId: i.c.taskId, nome: i.nome }),
     });
     avisar(`E-mail enviado para @${resposta.usuario}. Aguarde a confirmação do MUSE.`);
     return resposta;
@@ -296,7 +296,11 @@
     const itens = estado.itens.filter((i) => i.c.modeloId === conta.modeloId && arquivoLocalDisponivel(i) && i.etapa !== 'reprovada'
       && (DESTINOS_APP.ehFoto(i.nome) || ehVideo(i.nome)) && !(i.formatos?.length && i.formatos.every((f) => f === 'sheets')))
       .slice().sort((a, b) => Date.parse(b.c.criadoEm) - Date.parse(a.c.criadoEm));
-    const porChave = new Map(itens.map((i) => [chaveDe(i), i]));
+    const conjuntos = (estado.carrosseis ?? []).filter(c => c.modeloId === conta.modeloId && c.status === 'aprovado' && c.ordem.length >= 2)
+      .map(c => ({ carrosselId: c.id, nome: 'Carrossel · ' + c.ordem.length + ' fotos · ' + (c.modelo || ''), url: c.ordem[0] === 'base' ? c.base.url : c.fotos.find(f => f.id === c.ordem[0])?.url }));
+    itens.unshift(...conjuntos);
+    const chaveMidia = i => i.carrosselId ? 'carrossel:' + i.carrosselId : chaveDe(i);
+    const porChave = new Map(itens.map((i) => [chaveMidia(i), i]));
     for (const chave of [...r.marcados]) if (!porChave.has(chave)) { r.marcados.delete(chave); r.preparado = null; }
     const grade = el('div', { className: 'grade-sheets col-84 maxh-240' });
     const barra = el('div', { className: 'linha-form gap-2 quebra' });
@@ -356,10 +360,10 @@
         }), { icone: 'pasta' }) : null);
     }
     function desenharGrade() {
-      const filtrados = itens.filter((i) => r.tipo === 'tudo' || (r.tipo === 'video' ? ehVideo(i.nome) : DESTINOS_APP.ehFoto(i.nome)));
+      const filtrados = itens.filter((i) => i.carrosselId ? r.tipo !== 'video' : r.tipo === 'tudo' || (r.tipo === 'video' ? ehVideo(i.nome) : DESTINOS_APP.ehFoto(i.nome)));
       const cards = filtrados.slice(0, r.limite).map((i) => {
-        const chave = chaveDe(i);
-        const miniatura = ehVideo(i.nome) ? miniaturaVideo(urlMiniatura(i), urlDe(i), { classe: 'miniatura-quadro' }) : el('img', { src: urlMiniatura(i), alt: '', loading: 'lazy' });
+        const chave = chaveMidia(i);
+        const miniatura = i.carrosselId ? el('img', { src: i.url, alt: '', loading: 'lazy' }) : ehVideo(i.nome) ? miniaturaVideo(urlMiniatura(i), urlDe(i), { classe: 'miniatura-quadro' }) : el('img', { src: urlMiniatura(i), alt: '', loading: 'lazy' });
         const b = el('button', { type: 'button', className: 'sheet-opcao', title: i.nome }, miniatura,
           el('span', { className: 'nome-opcao t-xxs', textContent: i.nome }));
         b.setAttribute('aria-pressed', String(r.marcados.has(chave)));

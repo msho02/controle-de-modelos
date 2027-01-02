@@ -268,7 +268,7 @@ async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCod
   let versaoPosts = 0;
   const versaoDados = () => capturas.versao() + versaoPosts;
   const muse = criarMuse({ arquivo: path.join(biblioteca, 'muse.json'), biblioteca, modelos, capturas });
-  const museMail = criarMuseMail({ arquivo: path.resolve(biblioteca) + '.muse-remetente.json', muse });
+  const museMail = criarMuseMail({ arquivo: path.resolve(biblioteca) + '.muse-remetente.json', muse, carrosseis });
   const metricasMuse = criarMetricasMuse({ arquivo: path.join(biblioteca, 'muse-metricas.json'), muse });
   const importarBiblioteca = criarImportacaoBiblioteca(biblioteca);
   const rotas = juntarRotas(
