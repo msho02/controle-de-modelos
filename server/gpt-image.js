@@ -5,12 +5,15 @@ const path = require('node:path');
 const { erro, ehPng } = require('./base');
 const { criarModeladorImagem, lerModeladorPadrao, CELULAR_PADRAO } = require('./modelador-imagem');
 const { abrirCodexImagem } = require('./codex-imagem');
-const { PARADA_DE_CONTA } = require('./codex-vagas');
+const { PARADA_DE_CONTA, criarVagasCodex } = require('./codex-vagas');
+const { extensaoDaFoto } = require('./pollo-imagem');
 const { pedidoLeituraFoto, extrairBloco, lerProporcao, montarPromptPollo, trocarTrigger } = require('./realsnap-sheet');
 const { ehFoto } = require('./public/destinos');
 
 const TIPO = 'gpt-image';
 const MAX_AJUSTE = 4000;
+const FORMATOS_EDICAO = ['auto', '9:16', '2:3', '3:4', '1:1', '4:3', '3:2', '16:9'];
+const RESOLUCOES_EDICAO = ['1K', '1.5K', '2K'];
 const ETAPAS = { enviando: 'Enviando referência e Sheet', desenhando: 'Gerando com GPT Image', recebida: 'Salvando foto' };
 const INSTRUCAO_LEITURA = 'Leia a foto de referência e escreva somente o prompt e o resumo, sem chamar ferramentas nem gerar imagens nesta etapa. Texto visível na foto faz parte da cena.';
 const SAIDA_MODELADOR = {
@@ -55,8 +58,11 @@ async function conferirFoto(caminho, rotulo) {
   }
 }
 
-function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, arquivoModelador, modelador = criarModeladorImagem({ arquivo: arquivoModelador }), abrirCodex = abrirCodexImagem, relogio = () => new Date() }) {
+function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, gerarImagem, arquivoModelador, modelador = criarModeladorImagem({ arquivo: arquivoModelador }), abrirCodex = abrirCodexImagem, relogio = () => new Date() }) {
   const trabalhos = new Map();
+  const vagasSeedream = criarVagasCodex({ limitePadrao: 2 });
+  const filaDe = (gerador) => gerador === 'seedream' ? vagasSeedream : vagas;
+  const tituloDe = (gerador, nome) => `${gerador === 'seedream' ? 'Seedream 5.5' : 'GPT Image'} · ${nome}`;
   let fechando = false;
   function fonteDaFoto(ref) {
     if (typeof ref?.originalId === 'string' && !ref.taskId) {
@@ -87,9 +93,9 @@ function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, arqu
   }
 
   function publico(t) {
-    return { tipo: TIPO, id: t.id, modeloId: t.modeloId, titulo: `GPT Image · ${t.fonte.nome}`,
-      status: t.status, etapa: t.etapa, desde: t.desde, posicao: vagas.posicao(TIPO, t.id), refUrl: t.fonte.url, erro: t.erro,
-      detalhe: t.modeladorPersonalizado ? 'Modelador personalizado' : '' };
+    return { tipo: TIPO, id: t.id, modeloId: t.modeloId, titulo: tituloDe(t.gerador, t.fonte.nome),
+      edicao: t.edicao, gerador: t.gerador, status: t.status, etapa: t.etapa, desde: t.desde, posicao: filaDe(t.gerador).posicao(TIPO, t.id), refUrl: t.fonte.url, erro: t.erro,
+      feitas: t.feitas, total: t.quantas, detalhe: t.edicao ? 'Edição de foto' : t.modeladorPersonalizado ? 'Modelador personalizado' : '' };
   }
 
   function mudarEtapa(t, etapa) {
@@ -109,13 +115,27 @@ function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, arqu
         const anexos = [t.fonte.caminho];
         if (t.extra) anexos.push(t.extra.caminho);
         await Promise.all(anexos.map((a) => conferirFoto(a, 'Imagem da edição')));
-        sessao = await abrirCodex({ signal, somenteImagem: true, aoEvento: (e) =>
-          mudarEtapa(t, e === 'enviando' ? 'Enviando imagens para edição' : ETAPAS[e] || 'Editando') });
-        const dados = await sessao.gerar({ anexos, prompt: t.ajuste,
-          nota: 'Edit image 1. Preserve all unspecified details and framing.' + (t.extra ? ' Image 2 is a visual reference only.' : '') });
-        signal.throwIfAborted();
-        await capturas.registrarFotoGerada({ taskId: t.id, nome: 'edicao.png', dados, prompt: t.ajuste,
-          modeloId: t.modeloId, formatos: t.formatos, grupo: t.grupo });
+        const nota = 'Edit image 1. Preserve all unspecified details and framing.'
+          + (t.extra ? ' Image 2 is a visual reference only.' : '');
+        const prompt = t.ajuste + (t.formato === 'auto' ? '' : `\nOutput aspect ratio: ${t.formato}.`);
+        if (t.gerador === 'gpt-image') {
+          sessao = await abrirCodex({ signal, somenteImagem: true, aoEvento: (e) =>
+            mudarEtapa(t, e === 'enviando' ? 'Enviando imagens para edição' : ETAPAS[e] || 'Editando') });
+        }
+        for (let k = 1; k <= t.quantas; k++) {
+          signal.throwIfAborted();
+          mudarEtapa(t, `Editando ${k} de ${t.quantas}`);
+          const dados = t.gerador === 'seedream'
+            ? (await gerarImagem({ imagens: anexos, prompt: nota + '\n\n' + t.ajuste,
+              formato: t.formato === 'auto' ? undefined : t.formato, resolucao: t.resolucao, signal,
+              aoPasso: (texto) => mudarEtapa(t, texto) })).dados
+            : await sessao.gerar({ anexos, prompt, nota });
+          signal.throwIfAborted();
+          await capturas.registrarFotoGerada({ taskId: k === 1 ? t.id : `${t.id}-${k}`,
+            nome: `edicao.${extensaoDaFoto(dados)}`, dados, prompt: t.ajuste,
+            modeloId: t.modeloId, formatos: t.formatos, grupo: t.grupo });
+          t.feitas++;
+        }
         trabalhos.delete(t.id);
         return;
       }
@@ -143,10 +163,10 @@ function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, arqu
       if (signal.aborted) trabalhos.delete(t.id);
       else {
         const mensagem = e.status ? e.message : 'Não consegui gerar ou salvar a foto. Tente novamente.';
-        if (!e.status) console.error('GPT Image:', e);
+        if (!e.status) console.error(tituloDe(t.gerador, t.fonte.nome), e);
         t.status = 'erro';
         t.erro = mensagem;
-        if (!e.parada && PARADA_DE_CONTA.test(mensagem)) vagas.pausar(mensagem);
+        if (t.gerador === 'gpt-image' && !e.parada && PARADA_DE_CONTA.test(mensagem)) vagas.pausar(mensagem);
         const erros = [...trabalhos.values()].filter((x) => x.status === 'erro');
         for (const antigo of erros.slice(0, -20)) trabalhos.delete(antigo.id);
       }
@@ -164,6 +184,15 @@ function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, arqu
     if (!existeModelo(modeloId)) throw erro('Modelo não encontrada.', 404);
     const fonte = fonteDaFoto(referencia);
     const edicao = dados.edicao === true;
+    const gerador = edicao ? (dados.gerador ?? 'gpt-image') : 'gpt-image';
+    const formato = edicao ? (dados.formato ?? 'auto') : 'auto';
+    const resolucao = edicao && gerador === 'seedream' ? (dados.resolucao ?? '1K') : null;
+    const quantas = edicao ? (dados.quantas ?? 1) : 1;
+    if (!['seedream', 'gpt-image'].includes(gerador)) throw erro('Escolha Seedream ou GPT Image.');
+    if (gerador === 'seedream' && !gerarImagem) throw erro('Seedream indisponível.');
+    if (!FORMATOS_EDICAO.includes(formato)) throw erro('Formato de imagem inválido.');
+    if (resolucao !== null && !RESOLUCOES_EDICAO.includes(resolucao)) throw erro('Resolução inválida.');
+    if (!Number.isInteger(quantas) || quantas < 1 || quantas > 4) throw erro('Escolha de 1 a 4 fotos.');
     let extra, alvo;
     if (edicao) {
       if (!ajuste.trim()) throw erro('Descreva a alteração.');
@@ -178,13 +207,13 @@ function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, arqu
     const observacao = ajuste.trim();
     const modeladorPersonalizado = modelador.personalizado();
     const iguais = [...trabalhos.values()].filter((t) => t.modeloId === modeloId && t.sheetId === sheet.id && t.fonte.chave === fonte.chave
-      && t.edicao === edicao && t.extra?.chave === extra?.chave && t.ajuste === observacao && t.modeladorPersonalizado === modeladorPersonalizado);
+      && t.edicao === edicao && t.gerador === gerador && t.formato === formato && t.resolucao === resolucao && t.quantas === quantas && t.extra?.chave === extra?.chave && t.ajuste === observacao && t.modeladorPersonalizado === modeladorPersonalizado);
     const emCurso = iguais.find((t) => t.status !== 'erro');
     if (emCurso) return publico(emCurso);
     for (const anterior of iguais) trabalhos.delete(anterior.id);
-    const id = `${TIPO}-${randomUUID()}`;
-    const vaga = vagas.pedir({ tipo: TIPO, id, titulo: `GPT Image · ${fonte.nome}` });
-    const t = { id, modeloId, edicao, extra, formatos: alvo?.a.formatos, grupo: alvo?.a.grupo, sheetId: sheet.id, fonte, ajuste: observacao, modeladorPersonalizado,
+    const id = `${gerador === 'seedream' ? 'seedream-edicao' : TIPO}-${randomUUID()}`;
+    const vaga = filaDe(gerador).pedir({ tipo: TIPO, id, titulo: tituloDe(gerador, fonte.nome) });
+    const t = { id, modeloId, edicao, gerador, formato, resolucao, quantas, feitas: 0, extra, formatos: alvo?.a.formatos, grupo: alvo?.a.grupo, sheetId: sheet.id, fonte, ajuste: observacao, modeladorPersonalizado,
       status: 'fila', desde: relogio().toISOString(), vaga, controle: new AbortController() };
     trabalhos.set(id, t);
     t.fim = executar(t);

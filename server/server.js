@@ -161,7 +161,7 @@ async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCod
   const ideias = criarIdeias({ arquivo: path.join(biblioteca, 'ideias.json'), originais, urlDoOriginal, relogio: agora });
   const modelador = criarModeladorImagem({ arquivo: path.join(biblioteca, 'gpt-image-modelador.json') });
   const realsnap = criarRealsnap({ arquivo: path.join(biblioteca, 'realsnap.json'), arquivoLote: path.join(biblioteca, 'realsnap-lote.json'), vagas: vagasCodex, relogio: agora, originais, existeModelo, escritor: escritorRealsnap, gerarImagem: gerarFoto, registrarFoto: capturas.registrarFotoGerada, urlDoOriginal, ideias, modelador, abrirCodexGpt: abrirCodexGptImage });
-  const gptImage = criarGptImage({ capturas, originais, existeModelo, sheetDe: realsnap.sheetDe, vagas: vagasCodex, abrirCodex: abrirCodexGptImage,
+  const gptImage = criarGptImage({ capturas, originais, existeModelo, sheetDe: realsnap.sheetDe, vagas: vagasCodex, abrirCodex: abrirCodexGptImage, gerarImagem: gerarFoto,
     relogio: agora, modelador });
   // Cenário fixo (foto de um lugar + Sheet da modelo): usa o mesmo gerador e o mesmo Revisar do RealSnap.
   const cenaFixa = criarCenaFixa({ originais, realsnap, gerarImagem: gerarFoto, registrarFoto: capturas.registrarFotoGerada });

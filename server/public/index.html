@@ -1248,20 +1248,115 @@
 <link rel="stylesheet" href="/tema-clean.css?v=2">
 <link rel="stylesheet" href="/privacidade.css?v=2">
 <style>
-.revisao-limpa.galeria {grid-template-columns:repeat(auto-fill,minmax(min(100%,225px),1fr));gap:12px}
-.revisao-limpa .tile {border-radius:8px;overflow:hidden}
-.revisao-limpa .tile:not(:hover):not(:focus-within) .selos {opacity:0}
-.inspetor-acoes .btn {justify-content:center;height:auto;min-height:42px;padding-block:8px}
-.inspetor-acoes .btn:last-child:nth-child(odd) {grid-column:1/-1}
-.editar-par {display:flex;justify-content:center;gap:10px}
-.editar-par img {min-width:0;max-width:100%;height:36dvh;object-fit:contain;border-radius:7px}
-#realsnap-lista .rs-foto {grid-row:auto;grid-template-rows:auto auto auto auto;align-self:start;padding:8px}
-#realsnap-lista .rs-topo {display:block;cursor:pointer}
-#realsnap-lista .rs-topo .miniatura-sheet {display:block;width:100%;height:auto;aspect-ratio:4/5;object-fit:contain;border-radius:6px}
-#realsnap-lista .rs-principal,#realsnap-lista .rs-estado {grid-row:auto;justify-content:center;flex-wrap:wrap}
-.rs-info summary {cursor:pointer;text-align:center;font-size:13px;padding:6px}
-.rs-info[open]>* {margin-block:8px}
-.rs-info .linha-form {flex-wrap:wrap;justify-content:center}
+/* Galerias de mídia: tamanho de visualização uniforme, proporção de cada arquivo preservada. */
+#realsnap-lista, .revisao-limpa.galeria {
+  --altura-miniatura: clamp(140px, 19vw, 248px);
+  display:flex; flex-wrap:wrap; align-items:flex-start; align-content:start; gap:14px;
+}
+#realsnap-lista .rs-foto, .revisao-limpa .tile {
+  display:block; flex:0 0 auto; position:relative; width:max-content; max-width:100%;
+  min-width:0; border:0; box-shadow:none; background:none; padding:0; aspect-ratio:auto;
+  border-radius:12px; overflow:hidden;
+}
+#realsnap-lista .rs-foto > img, .revisao-limpa .tile > img,
+.revisao-limpa .tile > video {
+  display:block; width:auto; height:auto; max-height:var(--altura-miniatura);
+  max-width:min(100%, 480px); object-fit:contain; border-radius:12px; transform:none;
+}
+.revisao-limpa .tile:not(:hover):not(:focus-within):not(.selecionado) .selos {opacity:0}
+#realsnap-lista .rs-foto:hover, .revisao-limpa .tile:hover {outline:1px solid var(--linha-forte); outline-offset:-1px}
+#realsnap-lista .rs-foto:focus-visible, .revisao-limpa .tile:focus-visible {outline:2px solid var(--azul); outline-offset:2px}
+.revisao-limpa .tile.selecionado {outline:2px solid var(--azul);outline-offset:-2px}
+#realsnap-lista .rs-foto {cursor:zoom-in}
+.rs-sem-imagem, .revisao-limpa .sem-capa {
+  display:flex; align-items:flex-start; justify-content:flex-start; flex-direction:column; gap:8px;
+  width:clamp(130px,15vw,190px); height:var(--altura-miniatura); padding:14px;
+  border-radius:12px; background:var(--cartao2); overflow:hidden; color:var(--texto2); font-size:13px;
+}
+.rs-sem-imagem p {margin:0; overflow:hidden; overflow-wrap:anywhere; display:-webkit-box; -webkit-line-clamp:6; -webkit-box-orient:vertical}
+.rs-status-capa {position:absolute;bottom:6px;left:6px;right:6px;display:flex;justify-content:flex-start;gap:4px;pointer-events:none;flex-wrap:wrap}
+.rs-status-capa .etiqueta {background:rgba(15,17,21,.82);color:#fff;border:0;border-radius:7px;max-width:100%;white-space:normal;font-size:11px}
+.rs-status-capa .etiqueta.erro {color:#ffaaa8}
+.rs-status-capa .etiqueta.feito {color:#a5edb6}
+#edicoes-revisao[hidden] {display:none!important}
+.rs-status-capa > .suave, .rs-status-capa [data-relogio] {color:white;background:#202126b8;padding:2px 5px;border-radius:5px;font-size:11px}
+.midia-controles {display:flex;flex-wrap:wrap;align-items:flex-end;gap:12px}
+.midia-controles .seg, .studio-composer .seg {border:0;background:var(--cartao2);border-radius:22px;padding:4px}
+.midia-controles .seg button, .studio-composer .seg button {text-transform:none;letter-spacing:normal;border-radius:18px;min-height:34px;font-size:13px;padding-inline:13px}
+.midia-controles .seg button[aria-pressed="true"], .studio-composer .seg button[aria-pressed="true"] {box-shadow:none;background:var(--texto);color:var(--cartao)}
+.proporcao-menu {position:relative; min-width:140px; color:var(--texto)}
+.proporcao-menu summary {list-style:none; cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:14px;min-height:42px;padding:9px 15px;border-radius:22px;background:var(--cartao2);font-size:13px}
+.proporcao-menu summary::-webkit-details-marker {display:none}
+.proporcao-opcoes {position:absolute;z-index:15;top:calc(100% + 6px);left:0;width:min(290px,82vw);display:grid;grid-template-columns:1fr 1fr;gap:5px;background:var(--cartao);border:1px solid var(--linha);padding:9px;border-radius:16px;box-shadow:0 10px 30px #0003}
+.proporcao-opcoes button {border:0;border-radius:11px;background:transparent;color:var(--texto);padding:9px;display:flex;align-items:center;gap:8px;text-align:left;cursor:pointer;font:inherit;font-size:13px}
+.proporcao-opcoes button:first-child {grid-column:1/-1}
+.proporcao-opcoes button:hover, .proporcao-opcoes button[aria-pressed="true"] {background:var(--preench2)}
+.proporcao-icone {display:inline-grid;place-items:center;width:25px;height:24px;flex:none}
+.proporcao-icone span {border:1.5px solid currentColor;border-radius:3px;display:block}
+.proporcao-opcoes small {color:var(--texto2);display:block;font-size:10px;margin-top:2px}
+.midia-parametro {display:flex;flex-direction:column;gap:4px;min-width:0}
+.midia-parametro > span {color:var(--texto2);font-size:12px}
+#formulario.studio-dialog, dialog.studio-dialog, #detalhe:has(.studio-shell) {
+  width:calc(100vw - 28px);height:calc(100dvh - 28px);max-width:none;max-height:none;
+  padding:0;border:1px solid var(--linha);border-radius:16px;overflow:hidden;box-shadow:0 20px 65px #0005;
+}
+.studio-shell {display:grid;grid-template-columns:minmax(0,1fr) minmax(255px,310px);grid-template-rows:54px minmax(0,1fr);height:100%;min-height:0;background:var(--fundo,var(--cartao))}
+.studio-bar {grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:8px 15px;border-bottom:1px solid var(--linha);min-width:0}
+.studio-bar > .espaco {flex:1}
+.studio-bar .studio-titulo {font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30%}
+.studio-bar .studio-trilha {display:flex;gap:5px;align-items:center;justify-content:center;flex:1;min-width:0;overflow-x:auto}
+.studio-trilha button {display:grid;place-items:center;flex:0 0 38px;height:38px;border:0;border-radius:7px;background:var(--cartao2);color:var(--texto2);cursor:pointer;padding:0;overflow:hidden}
+.studio-trilha button[aria-current="true"] {outline:2px solid var(--azul);outline-offset:-2px}
+.studio-trilha img {width:100%;height:100%;object-fit:contain}
+.studio-main {display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:14px;min-height:0;min-width:0;padding:20px 24px;background:var(--cartao2);overflow:auto}
+.studio-visual {display:flex;justify-content:center;align-items:center;flex:1 1 0;min-height:0;position:relative;gap:12px}
+.studio-visual > img {width:auto;height:auto;max-width:100%;max-height:100%;object-fit:contain;border-radius:12px}
+.studio-main .palco.escolha {flex:1;min-height:0;min-width:0;padding:0;background:transparent;overflow:hidden}
+.studio-main .escolha-vista > img {position:static;width:auto;height:auto;max-width:100%;max-height:100%;border-radius:12px}
+.studio-main .escolha-vista {grid-template-rows:minmax(0,1fr); min-height:0; height:100%}
+.studio-lateral {min-width:0;min-height:0;overflow:auto;padding:18px;display:flex;flex-direction:column;gap:16px;border-left:1px solid var(--linha)}
+.studio-lateral > strong {overflow-wrap:anywhere}
+.studio-lateral h3 {font-size:13px;letter-spacing:.015em;margin:0;color:var(--texto2)}
+.studio-lateral .btn {justify-content:center;white-space:normal;text-align:center;min-height:38px}
+.studio-lateral .rs-principal, .studio-lateral .rs-extras {display:flex;flex-wrap:wrap;gap:7px}
+.studio-lateral .rs-principal .btn {flex:1 1 100px}
+.studio-lateral textarea {width:100%;min-height:180px;resize:vertical;line-height:1.5}
+.studio-lateral .ref-lateral {width:auto;height:auto;max-height:110px;max-width:100%;object-fit:contain;border-radius:9px}
+.studio-acoes-centro {display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.studio-acoes-centro .btn {border-radius:22px;padding:9px 16px}
+.studio-composer {position:relative;align-self:center;width:min(880px,100%);padding:12px 15px;background:var(--cartao);border-radius:20px;border:1px solid var(--linha);display:flex;flex-direction:column;gap:9px;flex:none}
+.studio-composer textarea {display:block;background:transparent;border:0;box-shadow:none;resize:vertical;width:100%;min-height:70px;max-height:170px;padding:8px 4px;font:inherit;color:var(--texto);outline:none}
+.studio-composer .midia-controles {align-items:flex-end;gap:8px}
+.studio-composer .midia-controles > .espaco {flex:1 1 0;min-width:0}
+.studio-composer .midia-controles > .btn:last-child {margin-left:auto}
+.studio-composer .btn {border-radius:22px}
+.studio-composer .proporcao-opcoes {top:auto;bottom:calc(100% + 6px)}
+.studio-composer .midia-parametro > span {font-size:10px}
+.studio-composer .seg button {padding-inline:9px}
+.studio-composer .proporcao-menu {min-width:105px}
+.studio-composer .ref-anexo {display:flex;gap:8px;align-items:center}
+.studio-composer .ref-anexo img {width:52px;height:52px;object-fit:contain;border-radius:7px}
+.studio-composer [aria-label="Prompt da edição"]:focus {outline:1px solid var(--linha);border-radius:8px}
+.studio-composer .ref-anexo[hidden], .studio-composer [hidden] {display:none!important}
+.studio-lateral .inspetor-corpo {padding:0;flex:1 1 auto;overflow:auto;min-height:0}
+.studio-lateral .inspetor-acoes {padding:8px 0 0;border-top:1px solid var(--linha);display:grid;grid-template-columns:1fr 1fr;gap:7px;flex:none;position:sticky;bottom:0;background:var(--cartao)}
+.studio-lateral .inspetor-acoes .btn:first-child {grid-column:1/-1}
+.studio-lateral .inspetor-topo {display:none}
+@media(max-width:800px) {
+  #realsnap-lista,.revisao-limpa.galeria {--altura-miniatura:clamp(116px,28vw,190px);gap:9px}
+  #formulario.studio-dialog,dialog.studio-dialog,#detalhe:has(.studio-shell) {width:100vw;height:100dvh;border-radius:0;border:0}
+  .studio-shell {grid-template-columns:minmax(0,1fr);grid-template-rows:48px minmax(340px,60dvh) auto;overflow:auto}
+  .studio-main {padding:10px;min-height:0}
+  .studio-lateral {border-left:0;border-top:1px solid var(--linha);overflow:visible}
+  .studio-lateral .inspetor-corpo {overflow:visible}
+  .studio-bar .studio-titulo {max-width:36%;font-size:12px}
+  .studio-composer {padding:8px;gap:5px}
+  .studio-composer .midia-controles {gap:4px}
+  .studio-composer textarea {min-height:46px}
+  .studio-composer .seg button {padding-inline:6px}
+  .studio-composer .proporcao-menu {min-width:85px;position:static}
+  .studio-composer .proporcao-opcoes {position:fixed;top:58px;bottom:auto;left:12px;right:12px;width:auto;max-height:calc(100dvh - 78px);overflow:auto}
+}
 </style></head>
 <body>
 <header class="barra" id="barra">
@@ -1287,6 +1382,7 @@
 <div id="selecao" hidden></div>
 <dialog id="detalhe"></dialog>
 <dialog id="formulario"></dialog>
+<dialog id="criacao-detalhe" class="studio-dialog"></dialog>
 <dialog id="triagem"></dialog>
 <div id="aviso" role="status" hidden></div>
 <script>
@@ -3282,8 +3378,62 @@ const nomeGeradorRealsnap = (gerador = geradorRealsnap()) => GERADORES_REALSNAP.
 const dicaCustoRealsnap = () => geradorRealsnap() === 'gpt-image' ? 'Usa o GPT Image pelo Codex, sujeito aos limites da conta do ChatGPT.' : 'O custo varia com a resolução e inclui cada imagem de referência. Confira o saldo da KIE em Ajustes.';
 const avisoCustoRealsnap = () => geradorRealsnap() === 'gpt-image' ? 'Usa o GPT Image pelo Codex, sujeito aos limites da conta do ChatGPT.' : 'A KIE cobra cada imagem e as referências enviadas.';
 // Escolhas da tela (lembradas neste computador). 'auto' é o formato da foto; no Só prompt, a proporção que o Codex escreve.
-const FORMATOS_REALSNAP = [['auto', 'Igual à foto'], ['9:16', '9:16'], ['3:4', '3:4'], ['1:1', '1:1'], ['16:9', '16:9']];
-const DICA_FORMATO_REALSNAP = { auto: 'O formato da foto de referência', '9:16': 'Stories', '3:4': 'Feed', '1:1': 'Quadrado', '16:9': 'Deitada' };
+const FORMATOS_REALSNAP = [['auto', 'Original'], ['9:16', '9:16'], ['2:3', '2:3'], ['3:4', '3:4'], ['1:1', '1:1'], ['4:3', '4:3'], ['3:2', '3:2'], ['16:9', '16:9']];
+const DICA_FORMATO_REALSNAP = { auto: 'Igual à foto de referência', '9:16': 'Stories', '2:3': 'Vertical', '3:4': 'Retrato', '1:1': 'Quadrado', '4:3': 'Paisagem', '3:2': 'Fotografia', '16:9': 'Panorâmica' };
+
+function seletorProporcao(atual, aoEscolher) {
+  const menu = el('details', { className: 'proporcao-menu' });
+  const rotulo = el('span', {});
+  const resumo = el('summary', {}, rotulo, icone('baixo', 14));
+  const grade = el('div', { className: 'proporcao-opcoes' });
+  const botoes = new Map();
+  let nomeAuto = 'Original';
+  function atualizar() {
+    rotulo.textContent = atual === 'auto' ? nomeAuto : atual;
+    for (const [id, b] of botoes) b.setAttribute('aria-pressed', String(id === atual));
+  }
+  for (const [id, nome] of FORMATOS_REALSNAP) {
+    const [w,h] = id === 'auto' ? [4,3] : id.split(':').map(Number);
+    const fator = 22 / Math.max(w,h);
+    const desenho = el('span', { className: 'proporcao-icone' },
+      el('span', { style: `width:${Math.round(w*fator)}px;height:${Math.round(h*fator)}px` }));
+    const titulo = el('span', { textContent: nome });
+    const b = el('button', { type: 'button', onclick: () => {
+      atual = id; atualizar(); menu.open = false; aoEscolher(id);
+    } }, desenho, el('div', {}, titulo, el('small', { textContent: DICA_FORMATO_REALSNAP[id] })));
+    botoes.set(id, b);
+    grade.append(b);
+    if (id === 'auto') menu.rotuloAuto = (novo) => { nomeAuto = novo; titulo.textContent = novo; atualizar(); };
+  }
+  menu.append(resumo, grade);
+  menu.addEventListener('toggle', () => {
+    if (!menu.open) return;
+    grade.style.transform = '';
+    const excesso = grade.getBoundingClientRect().right - (window.innerWidth - 12);
+    if (excesso > 0) grade.style.transform = `translateX(-${excesso}px)`;
+  });
+  atualizar();
+  return menu;
+}
+
+document.addEventListener('click', (e) => {
+  for (const menu of document.querySelectorAll('.proporcao-menu[open]')) {
+    if (!menu.contains(e.target)) menu.open = false;
+  }
+});
+document.addEventListener('keydown', (e) => {
+  if (e.key !== 'Escape') return;
+  const menus = document.querySelectorAll('.proporcao-menu[open]');
+  if (!menus.length) return;
+  e.preventDefault();
+  for (const menu of menus) menu.open = false;
+});
+
+function parametroMidia(rotulo, controle) {
+  controle.setAttribute('aria-label', rotulo);
+  return el('div', { className: 'midia-parametro' }, el('span', { textContent: rotulo }), controle);
+}
+
 const QUALIDADES_REALSNAP = ['1K', '1.5K', '2K'];
 const formatoRealsnap = () => { const v = lerLocal('realsnapFormato', 'auto'); return FORMATOS_REALSNAP.some(([c]) => c === v) ? v : 'auto'; };
 const qualidadeRealsnap = () => { const v = lerLocal('realsnapQualidade', '1K'); return QUALIDADES_REALSNAP.includes(v) ? v : '1K'; };
@@ -3387,7 +3537,7 @@ function atualizarListaRealsnap(raiz = document) {
     reg.el.remove();
     cartoesRealsnap.delete(id);
   }
-  // O filtro só esconde ou mostra os cartões (flex, como o cartão é por dentro); a lista não é refeita.
+  // O filtro mostra ou esconde as miniaturas sem refazer a lista.
   const passa = FILTROS_REALSNAP.find(([chave]) => chave === filtroRealsnapAtual())[2];
   let anterior = null;
   for (const item of itens) {
@@ -3407,6 +3557,7 @@ function atualizarListaRealsnap(raiz = document) {
     if (reg.el !== esperado) lista.insertBefore(reg.el, esperado);
     anterior = reg.el;
   }
+  atualizarVisualizadorCriacao();
   const resumo = raiz.querySelector('#realsnap-resumo');
   if (resumo) resumoRealsnap(resumo, itens, modeloId);
   const filtros = raiz.querySelector('#realsnap-filtros');
@@ -3422,6 +3573,65 @@ function atualizarListaRealsnap(raiz = document) {
 }
 
 function cartaoRealsnap(item, modeloId) {
+  const falhou = ['erro', 'bloqueado'].includes(item.status);
+  const midia = item.refUrl && !falhou
+    ? el('img', { src: item.refUrl, alt: 'Referência', loading: 'lazy', decoding: 'async' })
+    : el('div', { className: 'rs-sem-imagem' }, icone(falhou ? 'x' : 'gerar', 22),
+      el('strong', { textContent: falhou ? 'Falha na geração' : (item.ideia ? 'Ideia' : 'Geração') }),
+      el('p', { textContent: falhou ? (item.erro || 'Abra para ver os detalhes.') : (item.ideia || item.origem || 'Abra para ver o prompt.') }));
+  const card = el('div', { className: 'rs-foto', id: 'rs-' + item.id, tabIndex: 0, role: 'button',
+    title: 'Abrir referência e detalhes', onclick: () => abrirVisualizadorCriacao(item.id, modeloId) },
+    midia, el('div', { className: 'rs-status-capa' }, ...situacaoRealsnap(item)));
+  card.onkeydown = (e) => {
+    if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.click(); }
+  };
+  return card;
+}
+
+let assinaturaCriacao = '';
+function abrirVisualizadorCriacao(id, modeloId) {
+  const dialogo = $('criacao-detalhe');
+  dialogo.dataset.item = id;
+  dialogo.dataset.modelo = modeloId;
+  assinaturaCriacao = '';
+  atualizarVisualizadorCriacao();
+  if (!dialogo.open && dialogo.firstChild) dialogo.showModal();
+}
+
+function atualizarVisualizadorCriacao() {
+  const dialogo = $('criacao-detalhe');
+  if (!dialogo.dataset.item) return;
+  const itens = (estado.realsnapLote?.itens ?? []).filter(i => i.modeloId === dialogo.dataset.modelo);
+  const pos = itens.findIndex(i => i.id === dialogo.dataset.item);
+  if (pos < 0) { dialogo.close(); return; }
+  const item = itens[pos];
+  const assinatura = JSON.stringify([item, temSheetRealsnap(item.modeloId), itens.map(i => i.id)]);
+  if (assinatura === assinaturaCriacao || (dialogo.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA')) return;
+  assinaturaCriacao = assinatura;
+  const navegar = (n) => abrirVisualizadorCriacao(itens[n].id, item.modeloId);
+  const foto = item.refUrl ? el('img', { src: item.refUrl, alt: 'Foto de referência' })
+    : el('div', { className: 'suave', textContent: 'Geração por prompt' });
+  const trilha = el('div', { className: 'studio-trilha' }, ...itens.slice(Math.max(0, pos - 5), pos + 6).map(i => {
+    const b = el('button', { type: 'button', title: i.origem || 'Abrir geração', onclick: () => abrirVisualizadorCriacao(i.id, item.modeloId) },
+      i.refUrl ? el('img', { src: i.refUrl, alt: '', loading: 'lazy' }) : icone('gerar', 16));
+    b.setAttribute('aria-current', String(i.id === item.id));
+    return b;
+  }));
+  trocarFilhos(dialogo, el('div', { className: 'studio-shell' },
+    el('header', { className: 'studio-bar' }, botao('', 'redondo neutro', () => dialogo.close(), { icone: 'esquerda', title: 'Voltar à galeria' }),
+      el('span', { className: 'studio-titulo', textContent: 'Referência de criação' }), trilha,
+      botao('', 'redondo neutro', () => navegar(pos - 1), { icone: 'esquerda', disabled: pos === 0, title: 'Anterior' }),
+      botao('', 'redondo neutro', () => navegar(pos + 1), { icone: 'direita', disabled: pos === itens.length - 1, title: 'Próxima' })),
+    el('main', { className: 'studio-main' }, el('div', { className: 'studio-visual' }, foto)),
+    painelRealsnap(item, item.modeloId)));
+}
+$('criacao-detalhe').addEventListener('close', () => {
+  if ($('criacao-detalhe').open) return;
+  delete $('criacao-detalhe').dataset.item;
+  assinaturaCriacao = '';
+});
+
+function painelRealsnap(item, modeloId) {
   const temSheet = temSheetRealsnap(modeloId);
   const ocupado = item.status === 'escrevendo' || item.status === 'gerando';
   const comPrompt = Boolean(item.prompt?.trim());
@@ -3461,38 +3671,25 @@ function cartaoRealsnap(item, modeloId) {
   const aviso = [item.erro, item.status === 'bloqueado' ? 'Mude o prompt e toque em Gerar de novo.' : ''].filter(Boolean).join(' ');
   // Botões de gerar desligados por falta do Sheet: o motivo fica visível, e não só no tooltip.
   const faltaSheet = !temSheet && comPrompt && ['pronto', 'feito', 'bloqueado', 'erro'].includes(item.status);
-  const detalhes = el('details', { className: 'rs-info', open: !!document.getElementById('rs-' + item.id)?.querySelector('details.rs-info')?.open },
-    el('summary', { textContent: item.erro ? 'Ver erro e detalhes' : 'Detalhes e prompt' }));
-  const card = el('div', { className: 'cartao rs-foto', id: 'rs-' + item.id },
-    el('div', { className: 'rs-topo' },
-      item.refUrl
-        ? el('img', { src: item.refUrl, alt: '', loading: 'lazy', className: MINIATURA_REALSNAP })
-        : el('div', { className: MINIATURA_REALSNAP + ' grade centro-tudo cor-texto2' }, icone('gerar', 26)),
-      el('div', { className: 'linha-form gap-2' },
-        el('span', { className: 'suave pequeno-texto', textContent: item.origem ?? '' }),
-        // Pronto com foto ainda não tem modo escolhido: a etiqueta diz isso, em vez do modo padrão.
-        el('span', { className: 'etiqueta', textContent: item.status === 'pronto' && comFoto ? 'Escolher o modo' : (ROTULO_MODO_REALSNAP[modoItem] ?? '') }),
-        el('span', { className: 'etiqueta', textContent: nomeGeradorRealsnap(item.gerador ?? 'seedream') }),
-        item.par ? el('span', { className: 'etiqueta', textContent: 'Comparação' }) : null,
-        item.ideiaId ? el('span', { className: 'etiqueta', textContent: 'Ideia salva' }) : null,
-        escolherModo && item.status !== 'pronto' ? el('span', { className: 'suave pequeno-texto', textContent: 'Gerar de novo' }) : null)),
-    el('div', { className: 'linha-form rs-estado' }, ...situacaoRealsnap(item)),
-    texto,
-    el('div', { className: 'pilha gap-2 rs-avisos' },
-      aviso ? el('div', { className: 'aviso-erro', textContent: aviso }) : null,
-      faltaSheet ? el('div', { className: 'suave pequeno-texto', textContent: 'Falta o Sheet' }) : null,
-      // A ideia aparece em cinza, acima do prompt que o Codex escreveu.
-      item.ideia ? el('div', { className: 'suave pequeno-texto', textContent: item.ideia }) : null,
-      // Mesmo lugar: a cor e a pose do dia, em letra pequena (ex.: "Cor: vinho · de frente, peso numa perna…").
-      item.variacao ? el('div', { className: 'suave pequeno-texto', textContent: `Cor: ${item.variacao.cor} · ${item.variacao.pose}` }) : null,
-      item.resumo ? el('div', { className: 'suave pequeno-texto', textContent: item.resumo }) : null,
-      historicoCarrossel(item, false)),
-    el('div', { className: 'linha-form rs-principal' }, ...acoes),
-    el('div', { className: 'linha-form rs-extras' }, ...extras, tirar));
-  detalhes.append(card.querySelector('.rs-topo .linha-form'), texto, card.querySelector('.rs-avisos'), card.querySelector('.rs-extras'));
-  card.append(detalhes);
-  card.querySelector('.rs-topo').onclick = () => { detalhes.open = !detalhes.open; };
-  return card;
+  return el('aside', { className: 'studio-lateral' },
+    el('h3', { textContent: 'Geração' }),
+    el('strong', { textContent: item.origem || 'Imagem' }),
+    el('div', { className: 'linha-form gap-2' },
+      el('span', { className: 'etiqueta', textContent: ROTULO_MODO_REALSNAP[modoItem] || '' }),
+      el('span', { className: 'etiqueta', textContent: nomeGeradorRealsnap(item.gerador ?? 'seedream') }),
+      item.par ? el('span', { className: 'etiqueta', textContent: 'Comparação' }) : null),
+    el('div', { className: 'linha-form' }, ...situacaoRealsnap(item)),
+    el('div', { className: 'suave pequeno-texto', textContent: [item.formatoEscolhido && item.formatoEscolhido !== 'auto' ? item.formatoEscolhido : 'Formato original', item.gerador === 'gpt-image' ? 'Resolução automática' : item.resolucao || '1K', '×' + (item.quantas || 1)].join(' · ') }),
+    aviso ? el('div', { className: 'aviso-erro', textContent: aviso }) : null,
+    faltaSheet ? el('p', { className: 'suave pequeno-texto', textContent: 'Falta o Sheet' }) : null,
+    el('h3', { textContent: 'Prompt' }), texto,
+    item.ideia ? el('div', { className: 'suave pequeno-texto', textContent: item.ideia }) : null,
+    item.variacao ? el('div', { className: 'suave pequeno-texto', textContent: `Cor: ${item.variacao.cor} · ${item.variacao.pose}` }) : null,
+    item.resumo ? el('div', { className: 'suave pequeno-texto', textContent: item.resumo }) : null,
+    historicoCarrossel(item, false),
+    el('div', { className: 'rs-principal' }, ...acoes),
+    el('div', { className: 'rs-extras' }, ...extras, tirar));
+
 }
 
 function paginaRealsnap(modos, modeloId) {
@@ -3533,13 +3730,12 @@ function paginaRealsnap(modos, modeloId) {
     }).catch(() => avisar('Não consegui ler os dados da identidade.'));
   }
   // Formato, qualidade e quantas fotos de cada: a última escolha de cada uma fica lembrada neste computador.
-  const seletorFormato = segmentado(FORMATOS_REALSNAP, formatoRealsnap(), (v) => gravarLocal('realsnapFormato', v));
-  [...seletorFormato.children].forEach((b, k) => { b.title = DICA_FORMATO_REALSNAP[FORMATOS_REALSNAP[k][0]]; });
+  const seletorFormato = seletorProporcao(formatoRealsnap(), (v) => gravarLocal('realsnapFormato', v));
   const seletorQualidade = segmentado(QUALIDADES_REALSNAP.map((q) => [q, q]), qualidadeRealsnap(), (v) => {
     gravarLocal('realsnapQualidade', v);
     atualizarCustos();
   });
-  const seletorQuantas = segmentado([1, 2, 3, 4].map((n) => [String(n), String(n)]), String(quantasRealsnap()), (v) => gravarLocal('realsnapQuantas', Number(v)));
+  const seletorQuantas = segmentado([1, 2, 3, 4].map((n) => [String(n), '×' + n]), String(quantasRealsnap()), (v) => gravarLocal('realsnapQuantas', Number(v)));
   seletorQuantas.title = 'Quantas versões gerar de cada foto';
 
   // Fotos de referência (Com foto): cada foto vira um item do lote (um prompt e uma foto), e a foto sai sozinha.
@@ -3805,8 +4001,9 @@ function paginaRealsnap(modos, modeloId) {
       atualizarCustos();
     });
     mostrarGerador();
-    return el('div', { className: 'pilha gap-1' },
-      el('span', { className: 'suave pequeno-texto', textContent: 'Geração de imagem' }), seletor, detalhesKie, ajuda);
+    return el('div', { className: 'midia-parametro' },
+      el('span', { textContent: 'Gerador' }), seletor,
+      el('details', { className: 'suave pequeno-texto' }, el('summary', { textContent: 'Conta e custos' }), detalhesKie, ajuda));
   };
 
   // Só prompt: uma caixa para as ideias (uma por linha) e os prompts prontos (blocos separados por ---). Um botão manda tudo ao lote.
@@ -3992,9 +4189,7 @@ function paginaRealsnap(modos, modeloId) {
     blocoLugar.style.display = entrada === 'lugar' ? '' : 'none';
     if (quantasEscolha) quantasEscolha.style.display = entrada === 'lugar' ? 'none' : '';
     // Sem foto, o "auto" é a proporção que o Codex escreve: o primeiro botão do formato muda de nome.
-    const automatico = seletorFormato.children[0];
-    automatico.textContent = entrada === 'prompt' ? 'Automático' : 'Igual à foto';
-    automatico.title = entrada === 'prompt' ? 'A proporção que o Codex escolhe' : DICA_FORMATO_REALSNAP.auto;
+    seletorFormato.rotuloAuto(entrada === 'prompt' ? 'Automático' : 'Original');
   };
   // O modo vem do que a modelo tem salvo; se o servidor disser outro, vale o dele.
   const ajustarModo = () => {
@@ -4036,21 +4231,19 @@ function paginaRealsnap(modos, modeloId) {
     el('div', { className: 'pilha gap-3 mt-2' }, sheet.painel));
   // Vale para todas as modelos: aparece uma vez só (e não em cada entrada).
   let ajustesLeitura;
-  const paraTodas = el('div', { className: 'pilha gap-3' },
-    el('span', { className: 'rotulo', textContent: 'Para todas as modelos' }),
-    (ajustesLeitura = el('div', { className: 'pilha gap-3' }, linhaLeitor(), controleModeladorImagem())),
-    linhaGerador());
+  const paraTodas = el('details', { className: 'bloco-inspetor' },
+    el('summary', { className: 'clicavel t-s cor-texto2', textContent: 'Modelador e leitor · todas as modelos' }),
+    (ajustesLeitura = el('div', { className: 'pilha gap-3' }, linhaLeitor(), controleModeladorImagem())));
   // Com foto: o modo, a explicação, a área de fotos e o andamento. Só prompt: a caixa de ideias e prompts.
   const avisoSwap = el('div', { className: 'pilha gap-1' },
     el('strong', { textContent: 'Character Swap · Sheet + foto existente' }),
     el('p', { className: 'suave pequeno-texto m-0', textContent: 'Usa o Sheet da modelo e a foto original diretamente com o prompt padrão de Character Swap. Mantém a cena e troca a identidade. Sem leitura ou modelador.' }));
   const comFoto = el('div', { className: 'pilha gap-3' }, avisoSwap, seletorModo, textoModo, fotos.area, caixaReferenciasTodas, caixaInsta, caixaSoGuardar, andamento);
   // Formato, qualidade e fotos de cada numa linha só (rótulo em cima de cada um), e para onde vai.
-  const escolha = (rotulo, seletor) => el('div', { className: 'pilha gap-1' }, el('span', { className: 'suave pequeno-texto', textContent: rotulo }), seletor);
-  const escolhas = el('div', { className: 'linha-form alinha-base' },
-    escolha('Formato', seletorFormato), (qualidadeEscolha = escolha('Qualidade', seletorQualidade)), (quantasEscolha = escolha('Fotos de cada', seletorQuantas)));
+  const escolhas = el('div', { className: 'midia-controles' },
+    parametroMidia('Formato', seletorFormato), (qualidadeEscolha = parametroMidia('Resolução', seletorQualidade)), (quantasEscolha = parametroMidia('Quantidade', seletorQuantas)));
   qualidadeEscolha.style.display = geradorRealsnap() === 'gpt-image' ? 'none' : '';
-  const linhaOpcoes = el('div', { className: 'pilha gap-3' }, escolhas, destino);
+  const linhaOpcoes = el('div', { className: 'pilha gap-3' }, el('div', { className: 'midia-controles' }, linhaGerador(), escolhas), destino);
   const pagina = el('div', { className: 'cartao pilha' },
     modos,
     avisoSheet,
@@ -4280,7 +4473,13 @@ function galeriaPorGeracao(lista, vazioEl, { atualizarLista = true } = {}) {
   }
   const faltam = lista.length - somadas;
   const secoes = el('div', { className: 'galeria revisao-limpa' }, ...mostradas.flatMap((g) =>
-    g.itens.map((i, n) => tile(i, { rapidas: rapidasRevisar, aoAbrir: () => abrirEscolha(g.taskId, n) }))));
+    g.itens.map((i, n) => {
+      const foto = tile(i, { aoAbrir: () => abrirEscolha(g.taskId, n) });
+      foto.tabIndex = 0;
+      foto.setAttribute('aria-label', 'Abrir foto para revisão');
+      foto.onkeydown = (e) => { if (e.target === foto && ['Enter', ' '].includes(e.key)) { e.preventDefault(); foto.click(); } };
+      return foto;
+    })));
   if (faltam <= 0) return secoes;
   const mais = botao(`Mostrar mais ${Math.min(faltam, PASSO_GALERIA)}`, '', () => { estado.limiteGeracoes = limite + PASSO_GALERIA; desenhar(); });
   return el('div', {}, secoes, el('div', { className: 'flex centro mt-4' }, mais));
@@ -4289,47 +4488,87 @@ function galeriaPorGeracao(lista, vazioEl, { atualizarLista = true } = {}) {
 const grupoAtual = () => gruposDe(estado.listaAtual).find((g) => g.taskId === estado.escolhaTask) ?? null;
 
 function editarEmRevisao(item) {
-  const prompt = el('textarea', { className: 'campo', rows: 3, maxLength: 4000, placeholder: 'O que você quer mudar nesta foto?' });
+  const dialogo = $('formulario');
+  const prompt = el('textarea', { rows: 3, maxLength: 4000, placeholder: 'O que você quer mudar nesta foto?', ariaLabel: 'Prompt da edição' });
   const arquivo = el('input', { type: 'file', accept: 'image/jpeg,image/png,image/webp', hidden: true });
-  const previa = el('img', { hidden: true, alt: 'Referência' });
-  const remover = botao('Remover referência', 'pequeno', () => { arquivo.value = ''; atualizarRef(); });
+  const previa = el('img', { alt: 'Referência opcional' });
+  const anexo = el('div', { className: 'ref-anexo', hidden: true }, previa,
+    botao('Remover referência', 'pequeno', () => { arquivo.value = ''; atualizarRef(); }));
+  let urlAnexo = null;
+  let extraId;
   function atualizarRef() {
-    if (previa.src) URL.revokeObjectURL(previa.src);
+    if (urlAnexo) URL.revokeObjectURL(urlAnexo);
+    extraId = undefined;
     const foto = arquivo.files[0];
-    remover.style.display = foto ? '' : 'none';
-    previa.hidden = !foto;
-    if (foto) previa.src = URL.createObjectURL(foto);
+    urlAnexo = foto ? URL.createObjectURL(foto) : null;
+    anexo.hidden = !foto;
+    if (urlAnexo) previa.src = urlAnexo;
     else previa.removeAttribute('src');
   }
   arquivo.onchange = atualizarRef;
-  atualizarRef();
-  const mensagem = el('div', { className: 'cor-vermelho' });
-  const confirmar = botao('Gerar nova versão', 'azul', async () => {
+  let gerador = lerLocal('edicaoGerador', 'gpt-image') === 'seedream' ? 'seedream' : 'gpt-image';
+  let formato = 'auto';
+  let resolucao = '1K';
+  let quantas = 1;
+  const qualidade = parametroMidia('Resolução', segmentado(QUALIDADES_REALSNAP.map(q => [q,q]), resolucao, v => { resolucao = v; }));
+  const notaGerador = el('p', { className: 'suave pequeno-texto' });
+  function atualizarGerador() {
+    qualidade.style.display = gerador === 'seedream' ? '' : 'none';
+    notaGerador.textContent = gerador === 'seedream' ? 'Seedream 5.5 · usa créditos da KIE.ai.' : 'GPT Image · resolução automática, conforme a conta do Codex.';
+  }
+  const motor = parametroMidia('Gerador', segmentado(GERADORES_REALSNAP, gerador, v => {
+    gerador = v; gravarLocal('edicaoGerador', v); atualizarGerador();
+  }));
+  atualizarGerador();
+  const quantidade = parametroMidia('Quantidade', segmentado([1,2,3,4].map(n => [n,'×' + n]), quantas, v => { quantas = v; }));
+  const proporcao = parametroMidia('Formato', seletorProporcao(formato, v => { formato = v; }));
+  const mensagem = el('div', { className: 'cor-vermelho pequeno-texto' });
+  const confirmar = botao('Gerar', 'azul', async () => {
     if (!prompt.value.trim()) return prompt.focus();
-    const ajuste = prompt.value.trim();
+    const dados = { edicao: true, referencia: { taskId: item.c.taskId, nome: item.nome },
+      modeloId: item.c.modeloId, ajuste: prompt.value.trim(), gerador, formato, resolucao, quantas };
     const foto = arquivo.files[0];
     confirmar.disabled = true;
     mensagem.textContent = '';
+    const controles = [...composer.querySelectorAll('button,textarea,input')].filter(c => c !== confirmar);
+    const estados = controles.map(c => c.disabled);
+    controles.forEach(c => { c.disabled = true; });
     try {
-      const extraId = foto ? (await enviarArquivo('/api/originais?' + new URLSearchParams({ tipo: 'referencia', nome: foto.name }), foto)).id : undefined;
-      await postar('/api/codex/imagem', { edicao: true, referencia: { taskId: item.c.taskId, nome: item.nome },
-        modeloId: item.c.modeloId, ajuste, extraId });
+      if (foto && !extraId) extraId = (await enviarArquivo('/api/originais?' + new URLSearchParams({ tipo: 'referencia', nome: foto.name }), foto)).id;
+      await postar('/api/codex/imagem', { ...dados, extraId });
       if (confirmar.isConnected) dialogo.close();
-      avisar('Edição na fila do GPT Image. A nova foto aparecerá em Revisar.');
+      avisar(`Edição na fila do ${nomeGeradorRealsnap(gerador)}. As novas versões vão para Revisar.`);
+      await atualizar(true);
     } catch (e) { mensagem.textContent = e.message; avisarErro(e.message); }
-    finally { confirmar.disabled = false; }
+    finally { confirmar.disabled = false; controles.forEach((c,k) => { c.disabled = estados[k]; }); }
+  }, { icone: 'direita', title: 'Gerar novas versões' });
+  const composer = el('div', { className: 'studio-composer' },
+    prompt, arquivo, anexo,
+    el('div', { className: 'midia-controles' }, botao('+ Referência', 'neutro', () => arquivo.click(), { title: 'Anexar uma imagem de referência' }),
+      motor, proporcao, qualidade, quantidade, el('span', { className: 'espaco' }), confirmar),
+    mensagem);
+  delete dialogo.dataset.painel;
+  dialogo.classList.add('studio-dialog');
+  trocarFilhos(dialogo, el('div', { className: 'studio-shell studio-editar' },
+    el('header', { className: 'studio-bar' }, botao('', 'redondo neutro', () => dialogo.close(), { icone: 'esquerda', title: 'Voltar à revisão' }),
+      el('span', { className: 'studio-titulo', textContent: 'Editar foto' }), el('span', { className: 'espaco' }),
+      botao('', 'redondo neutro', () => dialogo.close(), { icone: 'x', title: 'Fechar' })),
+    el('main', { className: 'studio-main' }, el('div', { className: 'studio-visual' }, el('img', { src: urlDe(item), alt: 'Foto atual' })), composer),
+    el('aside', { className: 'studio-lateral' },
+      el('h3', { textContent: 'Edição' }), el('strong', { textContent: modelo(item.c.modeloId)?.nome || 'Modelo' }),
+      el('img', { className: 'ref-lateral', src: urlDe(item), alt: 'Imagem original' }),
+      notaGerador, el('p', { className: 'suave pequeno-texto', textContent: 'As novas versões aparecem em Revisar. A foto atual fica guardada.' }))));
+  if (!dialogo.open) dialogo.showModal();
+  aoFecharDeVez(dialogo, () => {
+    dialogo.classList.remove('studio-dialog');
+    if (urlAnexo) URL.revokeObjectURL(urlAnexo);
   });
-  const dialogo = folha('Editar foto · GPT Image', [
-    el('div', { className: 'editar-par' }, el('img', { src: urlDe(item), alt: 'Foto atual' }), previa),
-    arquivo, el('div', { className: 'linha-form centro' }, botao('+ Referência opcional', '', () => arquivo.click()), remover),
-    prompt, el('small', { textContent: 'A original será preservada. A referência anexada fica na biblioteca.' }), mensagem
-  ], [confirmar]);
-  dialogo.addEventListener('close', () => URL.revokeObjectURL(previa.src), { once: true });
   prompt.focus();
 }
 
 function abrirEscolha(taskId, indice = 0) {
   estado.detalheChave = null;
+  if (estado.escolhaTask !== taskId) { estado.compararReferencia = false; estado.ladoALado = false; }
   estado.escolhaTask = taskId;
   estado.escolhaIndice = indice;
   desenharDetalhe();
@@ -4471,7 +4710,7 @@ function desenharEscolha() {
 
   let vista;
   const referencia = referenciaDaGeracao(g.c);
-  if (referencia && n === 1 && atual.status === 'salvo') {
+  if (referencia && estado.compararReferencia && atual.status === 'salvo') {
     vista = el('div', { className: 'escolha-vista lado comparacao-revisao' },
       el('figure', {}, el('img', { src: referencia.url, alt: 'Foto de referência' }), el('span', { className: 'comparacao-rotulo', textContent: 'Antes' })),
       el('figure', {}, imagem(atual), el('span', { className: 'comparacao-rotulo', textContent: 'Depois' })));
@@ -4499,9 +4738,22 @@ function desenharEscolha() {
   const copiar = botaoCopiarPrompt(g.c.prompt);
   const modo = n > 1 ? segmentado([[false, 'Uma por vez'], [true, 'Lado a lado']], estado.ladoALado, (v) => { estado.ladoALado = v; gravarLocal('ladoALado', v); desenharEscolha(); }) : null;
 
-  trocarFilhos($('detalhe'), el('div', { className: 'folha' },
-    el('div', { className: 'palco escolha' }, vista, tira),
-    el('div', { className: 'inspetor' },
+  const trilha = el('div', { className: 'studio-trilha' }, ...grupos.slice(Math.max(0, pos - 5), pos + 6).map(gr => {
+    const b = el('button', { type: 'button', title: 'Abrir geração', onclick: () => abrirEscolha(gr.taskId) },
+      arquivoLocalDisponivel(gr.itens[0]) ? miniatura(gr.itens[0]) : icone('gerar', 16));
+    b.setAttribute('aria-current', String(gr.taskId === g.taskId));
+    return b;
+  }));
+  trocarFilhos($('detalhe'), el('div', { className: 'studio-shell' },
+    el('header', { className: 'studio-bar' }, botao('', 'redondo neutro', () => $('detalhe').close(), { icone: 'esquerda', title: 'Voltar à galeria' }),
+      el('span', { className: 'studio-titulo', textContent: 'Revisar foto' }), trilha,
+      botao('', 'redondo neutro', () => outraGeracao(-1), { icone: 'esquerda', disabled: pos <= 0, title: 'Anterior' }),
+      botao('', 'redondo neutro', () => outraGeracao(1), { icone: 'direita', disabled: pos >= grupos.length - 1, title: 'Próxima' })),
+    el('main', { className: 'studio-main' }, el('div', { className: 'palco escolha' }, vista, tira),
+      el('div', { className: 'studio-acoes-centro' },
+        botao('Editar foto', 'azul', () => editarEmRevisao(atual), { icone: 'editar', disabled: !atual.c.modeloId || atual.status !== 'salvo' }),
+        referencia ? botao(estado.compararReferencia ? 'Ver resultado' : 'Comparar com referência', 'neutro', () => { estado.compararReferencia = !estado.compararReferencia; desenharEscolha(); }) : null)),
+    el('div', { className: 'studio-lateral inspetor' },
       el('div', { className: 'inspetor-topo' },
         el('span', { className: 'etiqueta', textContent: `Geração ${pos + 1} de ${grupos.length}` }),
         el('span', { className: 'espaco' }),
@@ -4510,6 +4762,8 @@ function desenharEscolha() {
         botao('', 'redondo neutro', () => $('detalhe').close(), { icone: 'x', title: 'Fechar (Esc)' })),
       el('div', { className: 'inspetor-corpo' },
         modo ? el('div', { className: 'bloco-inspetor' }, el('span', { className: 'rotulo', textContent: `${n} fotos desta geração` }), modo) : null,
+        el('h3', { textContent: 'Detalhes da geração' }),
+        referencia ? el('div', { className: 'bloco-inspetor' }, el('span', { className: 'rotulo', textContent: 'Referência' }), el('img', { className: 'ref-lateral', src: referencia.url, alt: 'Referência original' })) : null,
         blocoDestinoEscolha(g),
         blocoEntregavelEscolha(g),
         el('div', { className: 'bloco-inspetor' }, el('span', { className: 'rotulo' }, 'Prompt', copiar), el('pre', { className: 'prompt', textContent: g.c.prompt ?? 'Sem prompt nesta geração.' })),
@@ -4523,7 +4777,6 @@ function desenharEscolha() {
         porFoto
           ? botao('Aprovar esta', 'azul', () => decidirFoto(g, atual, true), { icone: 'check', title: 'Aprova só esta foto (tecla A)', disabled: atual.status !== 'salvo' })
           : botao(n > 1 ? `Escolher a ${estado.escolhaIndice + 1}` : 'Aprovar', 'azul', () => decidirGeracao(g, atual), { icone: 'check', title: n > 1 ? 'Aprova esta e exclui as outras (tecla A)' : 'Tecla A', disabled: atual.status !== 'salvo' }),
-        botao('Editar foto', 'neutro', () => editarEmRevisao(atual), { icone: 'editar', disabled: !atual.c.modeloId || atual.status !== 'salvo' }),
         botaoCarrossel(atual, destinosDaEscolha(g)),
         botao('Abrir pasta', 'neutro', () => mostrarNoPc({ taskId: atual.c.taskId, nome: atual.nome }), { icone: 'pasta', disabled: atual.status !== 'salvo', title: atual.status === 'salvo' ? 'Abre a pasta no Explorador com esta foto selecionada' : 'O arquivo ainda não está no PC' }),
         porFoto
@@ -4533,7 +4786,7 @@ function desenharEscolha() {
 
 // Teclas da escolha: setas passam as fotos, A escolhe, Delete reprova todas, ↑/↓ trocam de geração.
 document.addEventListener('keydown', (e) => {
-  if (!$('detalhe').open || $('formulario').open || !estado.escolhaTask || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
+  if (!$('detalhe').open || $('formulario').open || $('criacao-detalhe').open || !estado.escolhaTask || /^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;
   const g = grupoAtual();
   if (!g) return;
   const n = g.itens.length;
@@ -4552,6 +4805,22 @@ document.addEventListener('keydown', (e) => {
   else return;
   e.preventDefault();
 });
+
+function atualizarEdicoesRevisao(painel = $('edicoes-revisao')) {
+  if (!painel) return;
+  const pertence = t => t.edicao && (!estado.modeloAtivo || t.modeloId === estado.modeloAtivo);
+  const ativos = (estado.codex.trabalhos || []).filter(pertence);
+  const erros = (estado.codex.errosGptImage || []).filter(pertence).slice(0, 5);
+  const assinatura = JSON.stringify([ativos, erros]);
+  if (painel.dataset.assinatura === assinatura) return;
+  painel.dataset.assinatura = assinatura;
+  painel.hidden = !ativos.length && !erros.length;
+  trocarFilhos(painel,
+    ...ativos.map(t => el('div', { className: 'linha-form gap-2' },
+      el('span', { className: 'etiqueta rodando', textContent: t.status === 'fila' ? 'Na fila' : 'Editando' }),
+      el('span', { className: 'pequeno-texto', textContent: [t.titulo, t.etapa, t.total ? `${t.feitas || 0}/${t.total}` : null].filter(Boolean).join(' · ') }))),
+    ...erros.map(t => el('div', { className: 'aviso-erro pequeno-texto', textContent: `${t.titulo} · ${t.erro}${t.feitas ? ` (${t.feitas} de ${t.total} versões salvas)` : ''}` })));
+}
 
 function paginaRevisar() {
   const novas = itensVisiveis().filter((i) => i.etapa === 'nova');
@@ -4618,7 +4887,9 @@ function paginaRevisar() {
   }
   if (lote) acoes.push(botao('Renomear lote', 'pequeno', () => renomearLote(lote)));
 
-  return el('div', {},
+  const edicoes = el('div', { className: 'pilha gap-2 mb-4', id: 'edicoes-revisao', hidden: true });
+  atualizarEdicoesRevisao(edicoes);
+  return el('div', {}, edicoes,
     (estado.carrosseis ?? []).length ? el('div', { className: 'linha-form mb-4' }, botao('Todos os carrosséis', 'pequeno', listaCarrosseis, { icone: 'fotos' })) : null,
     cartoes.length ? el('div', { className: 'lotes' }, ...cartoes) : null,
     novas.length ? el('div', { className: 'linha-form mb-4' },
@@ -11027,6 +11298,7 @@ async function atualizarVolta(forcar) {
         if (mudouConteudo && $('detalhe').open) desenharDetalhe();
       }
       atualizarResultadosGptImage();
+      atualizarEdicoesRevisao();
     } finally { atualizacaoPassiva = false; }
   } catch (e) {
     // Só falha de rede é "servidor fechado"; erro ao desenhar a tela não pode se esconder atrás disso.
@@ -11071,7 +11343,7 @@ setInterval(() => { if (!document.hidden) atualizar(); }, 4000);
 document.addEventListener('visibilitychange', () => { if (!document.hidden) atualizar(); });
 // Relógios do Codex e do lote RealSnap: só o texto muda a cada segundo (sem redesenhar).
 setInterval(() => {
-  for (const r of document.querySelectorAll('#codex-painel [data-relogio], #realsnap-lista [data-relogio]')) r.textContent = tempoDesde(r.dataset.relogio);
+  for (const r of document.querySelectorAll('#codex-painel [data-relogio], #realsnap-lista [data-relogio], #criacao-detalhe [data-relogio]')) r.textContent = tempoDesde(r.dataset.relogio);
 }, 1000);
 </script>
 <script src="/privacidade.js?v=2"></script>

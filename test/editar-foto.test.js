@@ -30,3 +30,42 @@ for (const extraId of [undefined, 'ref']) test('Edição em Revisar ' + (extraId
   assert.deepEqual(copia.formatos, ['feed']);
   assert.deepEqual(fs.readFileSync(arquivos[0]), bytes);
 });
+
+test('Seedream usa as opções escolhidas e salva cada versão separadamente', async (t) => {
+  const pasta = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'editar-seedream-'));
+  t.after(() => fs.rmSync(pasta, { recursive: true, force: true }));
+  const bytes = Buffer.from('89504e470d0a1a0a0000000d', 'hex');
+  const caminhoFoto = path.join(pasta, 'foto.png');
+  fs.writeFileSync(caminhoFoto, bytes);
+  const a = { nome: 'foto.png', etapa: 'nova', status: 'salvo', formatos: ['stories'] };
+  const pedidos = [];
+  const salvas = [];
+  const vagas = criarVagasCodex();
+  vagas.pausar('Codex atingiu o limite de uso');
+  const app = criarGptImage({
+    capturas: { acharArquivo: () => ({ c: { taskId: 'base', modeloId: 'm' }, a }),
+      resumo: () => ({ pasta: 'base' }), pastaDe: () => pasta, registrarFotoGerada: async d => { salvas.push(d); } },
+    existeModelo: () => true, vagas, modelador: { personalizado: () => null },
+    originais: {},
+    abrirCodex: async () => assert.fail('Seedream não usa o Codex'),
+    gerarImagem: async (p) => { pedidos.push(p); return { dados: bytes }; },
+  });
+  const dados = { edicao: true, referencia: { taskId: 'base', nome: a.nome }, ajuste: 'Ajustar exposição',
+    modeloId: 'm', gerador: 'seedream', formato: '9:16', resolucao: '2K', quantas: 3 };
+  assert.throws(() => app.iniciar({ ...dados, quantas: 5 }), /1 a 4/);
+  const trabalho = app.iniciar(dados);
+  assert.equal(app.iniciar(dados).id, trabalho.id);
+  for (let n = 0; n < 100 && app.listar().length; n++) await new Promise(r => setTimeout(r, 5));
+  assert.deepEqual(app.listar(), []);
+  assert.equal(pedidos.length, 3);
+  for (const p of pedidos) {
+    assert.deepEqual(p.imagens, [caminhoFoto]);
+    assert.equal(p.formato, '9:16');
+    assert.equal(p.resolucao, '2K');
+    assert.match(p.prompt, /Ajustar exposição/);
+  }
+  assert.equal(salvas.length, 3);
+  assert.equal(new Set(salvas.map(f => f.taskId)).size, 3);
+  assert.ok(salvas.every(f => f.modeloId === 'm' && f.formatos.includes('stories')));
+  assert.deepEqual(fs.readFileSync(caminhoFoto), bytes);
+});
