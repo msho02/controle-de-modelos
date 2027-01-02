@@ -49,10 +49,12 @@ const MSG_SEM_IDENTIDADE = 'Esta modelo ainda não tem o Sheet. Solte o Sheet em
 // Modos de foto: 'duas' (a foto vai como guia + a identidade), 'unica' (o Codex lê a foto, só a identidade vai ao Seedream).
 // 'ideia' e 'colado' são os outros dois tipos de item.
 const MODOS_FOTO = ['duas', 'unica'];
+const MODO_SWAP = 'character-swap';
+const promptSwap = () => require('node:fs').readFileSync(path.join(PASTA_PROMPTS, 'Character_Swap.md'), 'utf8').trim();
 const FORMATOS = ['9:16', '2:3', '3:4', '1:1', '4:3', '3:2', '16:9'];
-const ROTULO_MODO = { duas: 'duas imagens', unica: 'imagem única', ideia: 'ideia', colado: 'prompt colado', lugar: 'mesmo lugar' };
+const ROTULO_MODO = { duas: 'duas imagens', unica: 'imagem única', ideia: 'ideia', colado: 'prompt colado', lugar: 'mesmo lugar', [MODO_SWAP]: 'Character Swap' };
 // Rótulo do modo no nome de origem da foto no Revisar (só as fotos: ideia e prompt colado já dizem o que são).
-const ROTULO_MODO_ORIGEM = { duas: 'Sheet + foto', unica: 'Só Sheet', lugar: 'Mesmo lugar' };
+const ROTULO_MODO_ORIGEM = { duas: 'Sheet + foto', unica: 'Só Sheet', lugar: 'Mesmo lugar', [MODO_SWAP]: 'Character Swap' };
 // Modos que a ação gerar aceita num item com foto: 'ambos' faz o item em 'duas' e cria um irmão em 'unica' para comparar.
 const MODOS_GERAR = ['duas', 'unica', 'ambos'];
 const MSG_MODO_GERAR = 'O modo precisa ser Sheet + foto, Só Sheet ou As duas.';
@@ -477,7 +479,8 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
   // Passo 2: a identidade (e a foto de referência, no modo Duas imagens) + o prompt → Seedream → uma foto por vez no Revisar.
   async function gerarFotos(item) {
     const modo = modoDoItem(item);
-    const usaFoto = modo === 'duas' || modo === 'unica';
+    const swap = modo === MODO_SWAP;
+    const usaFoto = swap || modo === 'duas' || modo === 'unica';
     if (!temIdentidade(item.modeloId)) return parar(item, 'erro', MSG_SEM_IDENTIDADE);
     const ref = item.referenciaId ? originais.obter(item.referenciaId) : null;
     if (usaFoto && !ref) return parar(item, 'erro', 'Foto de referência não encontrada.');
@@ -491,9 +494,10 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
     // O Sheet da modelo (pode levar um instante na primeira vez).
     const identidade = await caminhosIdentidade(item.modeloId);
     // Só 'duas' manda a foto de referência ao Seedream (Image 1, como guia). 'unica', 'ideia' e 'colado' mandam só a identidade.
-    const comGuia = modo === 'duas';
+    const comGuia = swap || modo === 'duas';
     // A identidade é sempre o Sheet (uma imagem só, com várias vistas) e o cabelo é a frase geral.
-    const prompt = lugar ? prefixoGerar(identidade.length) + '\n\n' + item.prompt.trim() + '\n\n' + CELULAR_PADRAO
+    const prompt = swap ? 'Image 1 is the original scene. The remaining image(s) are the reference character identity Sheet. Replace the character in Image 1 with the identity from the Sheet.\n\n' + item.prompt.trim()
+      : lugar ? prefixoGerar(identidade.length) + '\n\n' + item.prompt.trim() + '\n\n' + CELULAR_PADRAO
       : montarPromptPollo(item.prompt.trim(), { guia: comGuia, n: identidade.length, sheet: true, cabelo: '' });
     // Formato escolhido na tela vence. No 'auto': com foto, sai dela (mesmo na 'unica', que não a manda ao Seedream); no lugar, sai do fundo; na ideia, a proporção escrita; no prompt colado, 3:4.
     const formato = item.formatoEscolhido && item.formatoEscolhido !== 'auto' ? item.formatoEscolhido
@@ -535,7 +539,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
     item.status = 'feito';
     registrar(item, 'Fotos no Revisar');
     salvarItem(item);
-    if (item.referenciaId) ideias?.marcarUsada(item.referenciaId, item.modeloId);
+    if (item.referenciaId && !swap) ideias?.marcarUsada(item.referenciaId, item.modeloId);
   }
 
   async function gerarComGpt({ imagens, prompt, formato, aoPasso }) {
@@ -577,6 +581,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
     try {
       // Pode ter sido pausado ou tirado enquanto a vaga vinha.
       if (itens.get(item.id) !== item || item.status !== 'fila') return;
+      if (modoDoItem(item) === MODO_SWAP && !item.prompt.trim()) item.prompt = promptSwap();
       if (!item.prompt.trim()) await escreverPrompt(item);
       else if (item.querFoto) await gerarFotos(item);
       else {
@@ -692,7 +697,9 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
     // Sem modo no pedido: 'duas' para as fotos escolhidas (como sempre) e o padrão da modelo para os prontos.
     const modoProntos = MODOS_FOTO.includes(modo) ? modo : modoPadraoDe(modeloId);
     modo ??= 'duas';
-    if (!MODOS_FOTO.includes(modo)) throw erro('O modo precisa ser Sheet + foto ou Só Sheet.');
+    const swap = modo === MODO_SWAP;
+    if (!swap && !MODOS_FOTO.includes(modo)) throw erro('O modo precisa ser Sheet + foto, Só Sheet ou Character Swap.');
+    if (swap && (prompts.length || textos.length || prontos.length || soGuardar || !gerarSozinho)) throw erro('Character Swap precisa de fotos de referência e geração direta.');
     const escolhidas = referencias.map((id) => {
       const o = originais.obter(id);
       if (!o || o.tipo !== 'referencia') throw erro('Foto de referência não encontrada.', 404);
@@ -723,7 +730,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
     const criadoEm = relogio().toISOString();
     const formatosLista = Array.isArray(formatos) ? formatos : [];
     const novos = [
-      ...escolhidas.map((o) => ({ modo, origem: o.nome, referenciaId: o.id, querFoto: gera, prompt: '', ...(soGuardar ? { soGuardar: true } : {}) })),
+      ...escolhidas.map((o) => ({ modo, origem: o.nome, referenciaId: o.id, querFoto: gera, prompt: swap ? promptSwap() : '', ...(soGuardar ? { soGuardar: true } : {}) })),
       ...textos.map((t) => ({ modo: 'ideia', origem: 'Ideia', ideia: t.trim(), referenciaId: null, querFoto: gera, prompt: '' })),
       ...colados.map((c) => ({ modo: 'colado', origem: 'Prompt colado', referenciaId: null, querFoto: true, prompt: c.prompt,
         ...(formato === 'auto' && c.formato ? { formatoEscolhido: c.formato } : {}) })),
@@ -793,7 +800,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
       if (!item.prompt.trim()) throw erro('Escreva o prompt antes de gerar a foto.');
       if (!temIdentidade(item.modeloId)) throw erro(MSG_SEM_IDENTIDADE);
       // Só item com foto escolhe o modo; ideia e prompt colado ignoram o que vier.
-      const escolha = item.referenciaId ? modo : undefined;
+      const escolha = item.referenciaId && modoDoItem(item) !== MODO_SWAP ? modo : undefined;
       if (escolha !== undefined && !MODOS_GERAR.includes(escolha)) throw erro(MSG_MODO_GERAR);
       if (escolha === 'ambos' && (item.irmaoDe || [...itens.values()].some((i) => i.irmaoDe === item.id))) {
         throw erro('Este item já faz parte de uma comparação. Escolha Sheet + foto ou Só Sheet.', 409);
@@ -825,7 +832,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
       // Foto de referência, ideia ou lugar: o Codex escreve de novo (no lugar, com a mesma cor e pose do dia). Prompt colado não tem o que reescrever.
       if (!item.referenciaId && !['ideia', 'lugar'].includes(modoDoItem(item))) throw erro('Este item não tem foto de referência.');
       if (rodando) throw erro('Espere terminar o passo atual.', 409);
-      item.prompt = '';
+      item.prompt = modoDoItem(item) === MODO_SWAP ? promptSwap() : '';
       item.resumo = '';
       item.feitas = 0;
       item.erro = '';
@@ -869,7 +876,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
     if (ids !== undefined && !Array.isArray(ids)) throw erro('Os ids precisam ser uma lista.');
     const escolhidos = ids ? new Set(ids) : null;
     const alvo = [...itens.values()].filter((i) => i.modeloId === modeloId && i.status === 'pronto'
-      && (escolhidos ? escolhidos.has(i.id) : i.referenciaId));
+      && (escolhidos ? escolhidos.has(i.id) : i.referenciaId && modoDoItem(i) !== MODO_SWAP));
     const erros = [];
     let pedidos = 0;
     for (const item of alvo) {

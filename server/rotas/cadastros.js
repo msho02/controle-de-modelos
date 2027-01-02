@@ -148,13 +148,14 @@ function rotasCadastros({ modelos, grupos, itens, originais, realsnap, ideias, c
       if (opcoes.quantas !== undefined && (!Number.isInteger(opcoes.quantas) || opcoes.quantas < 1 || opcoes.quantas > 4)) throw erro('Escolha de 1 a 4 fotos por prompt.');
       if (opcoes.formato !== undefined && !['auto', '9:16', '2:3', '3:4', '1:1', '4:3', '3:2', '16:9'].includes(opcoes.formato)) throw erro('Formato de imagem inválido.');
       if (opcoes.resolucao !== undefined && !['1K', '1.5K', '2K'].includes(opcoes.resolucao)) throw erro('Resolução de imagem inválida.');
+      if (opcoes.modo !== undefined && opcoes.modo !== 'character-swap') throw erro('Modo inválido.');
       let enfileirados = 0;
       if (opcoes.gerador !== undefined && !['seedream', 'gpt-image'].includes(opcoes.gerador)) throw erro('Escolha Seedream 5.5 ou GPT Image.');
       for (const m of comSheet) {
         enfileirados += realsnap.adicionar({
           modeloId: m.id,
           referencias,
-          modo: realsnap.identidadeDe(m.id).modoPadrao,
+          modo: opcoes.modo ?? realsnap.identidadeDe(m.id).modoPadrao,
           quantas: opcoes.quantas,
           formato: opcoes.formato,
           resolucao: opcoes.resolucao,

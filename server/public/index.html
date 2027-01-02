@@ -3189,7 +3189,7 @@ const MODOS_REALSNAP = [['unica', 'Só Sheet'], ['duas', 'Sheet + foto']];
 // Quem escreve o prompt de cada foto (e de cada ideia): o Codex ou o Claude Code do PC.
 const LEITORES_REALSNAP = [['codex', 'Codex'], ['claude', 'Claude']];
 // Entrada da tela: com foto (o Codex lê a foto), só prompt (ideia ou prompt pronto) ou mesmo lugar (um lugar salvo, um dia por foto).
-const ENTRADAS_REALSNAP = [['foto', 'Com foto'], ['prompt', 'Só prompt'], ['lugar', 'Mesmo lugar']];
+const ENTRADAS_REALSNAP = [['foto', 'Gerar do zero · Com foto'], ['prompt', 'Gerar do zero · Só prompt'], ['character-swap', 'Character Swap'], ['lugar', 'Mesmo lugar']];
 // Miniatura do lugar (a foto limpa do lugar) na tela do Mesmo lugar.
 const MINIATURA_LUGAR_REALSNAP = 'miniatura-sheet larg-64 alt-84';
 // Explicação de cada modo; o aviso sobre cobrança da KIE vem depois, na mesma linha.
@@ -3221,7 +3221,7 @@ function separarEntradaRealsnap(texto) {
   return { ideias, prompts };
 }
 // Etiqueta de cada item do lote (o prompt colado não tem foto de referência).
-const ROTULO_MODO_REALSNAP = { duas: 'Sheet + foto', unica: 'Só Sheet', ideia: 'Ideia', colado: 'Prompt colado', lugar: 'Mesmo lugar' };
+const ROTULO_MODO_REALSNAP = { duas: 'Sheet + foto', unica: 'Só Sheet', ideia: 'Ideia', colado: 'Prompt colado', lugar: 'Mesmo lugar', 'character-swap': 'Character Swap' };
 // Os três modos de gerar um item com foto (Só Sheet primeiro).
 const MODOS_GERAR_REALSNAP = [['unica', 'Só Sheet'], ['duas', 'Sheet + foto'], ['ambos', 'As duas']];
 // A cobrança da KIE muda pela resolução e inclui cada imagem de referência enviada.
@@ -3288,7 +3288,7 @@ function resumoRealsnap(resumo, itens, modeloId) {
     conta('erro', 'bloqueado') ? `${conta('erro', 'bloqueado')} com problema` : null,
   ].filter(Boolean);
   // Os prontos com foto são os do "Gerar os N prontos" (ideia e prompt colado seguem sozinhos, pela própria linha).
-  const prontos = itens.filter((i) => i.status === 'pronto' && i.referenciaId);
+  const prontos = itens.filter((i) => i.status === 'pronto' && i.referenciaId && i.modo !== 'character-swap');
   const prontosFoto = prontos.length;
   // Qualidade dos prontos: o custo do botão só vem com um número se todos forem da mesma qualidade.
   const qualidades = [...new Set(prontos.map((i) => i.resolucao || '1K'))];
@@ -3394,7 +3394,7 @@ function cartaoRealsnap(item, modeloId) {
   const semSheet = { disabled: !temSheet, title: temSheet ? '' : 'Solte o Sheet em Criar › RealSnap › Ajustes da modelo' };
   const acoes = comPrompt ? [copiar] : [];
   // Item com foto escolhe o modo na hora (três botões). Ideia e prompt colado seguem com o botão de sempre.
-  const comFoto = Boolean(item.referenciaId);
+  const comFoto = Boolean(item.referenciaId) && modoItem !== 'character-swap';
   const botoesModo = () => MODOS_GERAR_REALSNAP.map(([modo, rotulo]) => botao(rotulo, `pequeno${modo === 'duas' ? ' azul' : ''}`,
     (ev) => agirRealsnap(ev.currentTarget, item.id, 'gerar', { modo }),
     { disabled: !temSheet, title: temSheet ? dicaCustoRealsnap(modo, [item.resolucao || '1K']) : 'Solte o Sheet em Criar › RealSnap › Ajustes da modelo' }));
@@ -3402,7 +3402,7 @@ function cartaoRealsnap(item, modeloId) {
   else if (comFoto && comPrompt && ['feito', 'bloqueado', 'erro'].includes(item.status)) acoes.push(el('span', { className: 'suave pequeno-texto', textContent: 'Gerar de novo:' }), ...botoesModo());
   else if (item.status === 'feito') acoes.push(botao('Gerar de novo', 'pequeno azul', (ev) => agirRealsnap(ev.currentTarget, item.id, 'gerar'), semSheet));
   else if (comPrompt && ['pronto', 'bloqueado', 'erro'].includes(item.status)) acoes.push(botao('Gerar', 'pequeno azul', (ev) => agirRealsnap(ev.currentTarget, item.id, 'gerar'), semSheet));
-  if ((item.referenciaId || modoItem === 'ideia' || modoItem === 'lugar') && ['pronto', 'feito', 'bloqueado', 'erro', 'pausado'].includes(item.status)) acoes.push(botao('Escrever de novo', 'pequeno', (ev) => agirRealsnap(ev.currentTarget, item.id, 'reescrever')));
+  if (modoItem !== 'character-swap' && (item.referenciaId || modoItem === 'ideia' || modoItem === 'lugar') && ['pronto', 'feito', 'bloqueado', 'erro', 'pausado'].includes(item.status)) acoes.push(botao('Escrever de novo', 'pequeno', (ev) => agirRealsnap(ev.currentTarget, item.id, 'reescrever')));
   if (['fila', 'escrevendo', 'gerando'].includes(item.status)) acoes.push(botao('Pausar', 'pequeno neutro', (ev) => agirRealsnap(ev.currentTarget, item.id, 'pausar')));
   if (item.status === 'pausado') acoes.push(botao('Continuar', 'pequeno azul', (ev) => agirRealsnap(ev.currentTarget, item.id, 'continuar')));
   const tirar = ocupado ? null : botao('', 'pequeno perigo', (ev) => agirRealsnap(ev.currentTarget, item.id, 'tirar'), { icone: 'x', title: 'Tirar do lote' });
@@ -3497,8 +3497,8 @@ function paginaRealsnap(modos, modeloId) {
     if (!temSheetRealsnap(modeloId)) { avisar(msgSheet); return false; }
     try {
       const grupo = formatosDestino.includes('sheets') ? await grupoSheet.resolver() : null;
-      const soGuardar = soGuardarEntrada.checked;
-      await postar('/api/realsnap/lote', { modeloId, referencias, modo: modoRealsnap, ...escolhasLote(), gerarSozinho: true, soGuardar, formatos: [...formatosDestino], grupo });
+      const soGuardar = entrada !== 'character-swap' && soGuardarEntrada.checked;
+      await postar('/api/realsnap/lote', { modeloId, referencias, modo: entrada === 'character-swap' ? entrada : modoRealsnap, ...escolhasLote(), gerarSozinho: true, soGuardar, formatos: [...formatosDestino], grupo });
       aoEnfileirar();
       avisar(soGuardar
         ? `${plural(referencias.length, 'ideia sendo guardada', 'ideias sendo guardadas')} em Reaproveitar. Nada é gerado.`
@@ -3544,13 +3544,13 @@ function paginaRealsnap(modos, modeloId) {
       if (!ids.length) return;
       const destinosPost = destinoPostAtual();
       if (!destinosPost.length) return avisar('Escolha Feed ou Stories em Destino antes de gerar.');
-      if (soGuardarEntrada.checked) return avisar('Desative “Só guardar nas Ideias” para gerar agora.');
+      if (entrada !== 'character-swap' && soGuardarEntrada.checked) return avisar('Desative “Só guardar nas Ideias” para gerar agora.');
       if (!estado.modelos.length) return avisar('Cadastre as modelos primeiro.');
       const estimativa = ids.length * estado.modelos.length * quantasRealsnap();
       if (!confirm(`Gerar ${plural(ids.length, 'referência', 'referências')} para as modelos que têm Sheet configurado? Pode criar até ${estimativa} imagens com ${nomeGeradorRealsnap()}. ${avisoCustoRealsnap()}`)) return;
       andamento.textContent = 'Preparando lote para todas as modelos…';
       try {
-        const r = await postar('/api/realsnap/lote/todas', { referencias: ids, formatos: destinosPost, ...escolhasLote() });
+        const r = await postar('/api/realsnap/lote/todas', { referencias: ids, formatos: destinosPost, ...escolhasLote(), ...(entrada === 'character-swap' ? { modo: entrada } : {}) });
         const ignoradas = r.ignoradas?.length ? ` ${plural(r.ignoradas.length, 'modelo sem Sheet foi ignorada', 'modelos sem Sheet foram ignoradas')}.` : '';
         avisar(`${plural(r.enfileirados, 'item entrou', 'itens entraram')} na fila de ${plural(r.modelos.length, 'modelo', 'modelos')}.${ignoradas}`);
         refsMarcadas.clear();
@@ -3568,7 +3568,7 @@ function paginaRealsnap(modos, modeloId) {
       if (!modeloId) return avisar('Escolha uma modelo primeiro.');
       const destinosPost = destinoPostAtual();
       if (!destinosPost.length) return avisar('Escolha Feed ou Stories em Destino antes de gerar.');
-      if (soGuardarEntrada.checked) return avisar('Desative “Só guardar nas Ideias” para gerar agora.');
+      if (entrada !== 'character-swap' && soGuardarEntrada.checked) return avisar('Desative “Só guardar nas Ideias” para gerar agora.');
       const estimativa = ids.length * quantasRealsnap();
       if (!confirm(`Gerar ${plural(ids.length, 'referência', 'referências')} para ${modeloNome}? Pode criar até ${estimativa} imagens com ${nomeGeradorRealsnap()}. ${avisoCustoRealsnap()}`)) return;
       andamento.textContent = `Preparando lote para ${modeloNome}…`;
@@ -3636,7 +3636,7 @@ function paginaRealsnap(modos, modeloId) {
       estado.insta = await ler('/api/insta').then((d) => d.itens);
       desenharInsta();
     };
-    const usar = botao(`Usar no RealSnap (${escolhidasInsta.size})`, 'azul', async () => {
+    const usar = botao(`${entrada === 'character-swap' ? 'Fazer Character Swap' : 'Usar no RealSnap'} (${escolhidasInsta.size})`, 'azul', async () => {
       const escolhidos = novas.filter((i) => escolhidasInsta.has(i.id));
       if (!escolhidos.length || enviando) return;
       enviando = true;
@@ -3919,7 +3919,14 @@ function paginaRealsnap(modos, modeloId) {
   const mostrarEntrada = () => {
     [...seletorEntrada.children].forEach((b, k) => b.setAttribute('aria-pressed', String(ENTRADAS_REALSNAP[k][0] === entrada)));
     // style.display (e não hidden): a área de soltar tem display próprio no CSS, que venceria o atributo hidden.
-    comFoto.style.display = entrada === 'foto' ? '' : 'none';
+    const swap = entrada === 'character-swap';
+    comFoto.style.display = entrada === 'foto' || swap ? '' : 'none';
+    seletorModo.style.display = swap ? 'none' : '';
+    textoModo.style.display = swap ? 'none' : '';
+    caixaSoGuardar.style.display = swap ? 'none' : '';
+    avisoSwap.hidden = !swap;
+    ajustesLeitura.style.display = swap ? 'none' : '';
+    desenharInsta();
     blocoSoPrompt.style.display = entrada === 'prompt' ? '' : 'none';
     blocoLugar.style.display = entrada === 'lugar' ? '' : 'none';
     if (quantasEscolha) quantasEscolha.style.display = entrada === 'lugar' ? 'none' : '';
@@ -3967,13 +3974,16 @@ function paginaRealsnap(modos, modeloId) {
     el('summary', { textContent: `Ajustes de ${modeloNome}`, className: 'clicavel t-s cor-texto2' }),
     el('div', { className: 'pilha gap-3 mt-2' }, sheet.painel));
   // Vale para todas as modelos: aparece uma vez só (e não em cada entrada).
+  let ajustesLeitura;
   const paraTodas = el('div', { className: 'pilha gap-3' },
     el('span', { className: 'rotulo', textContent: 'Para todas as modelos' }),
-    linhaLeitor(),
-    controleModeladorImagem(),
+    (ajustesLeitura = el('div', { className: 'pilha gap-3' }, linhaLeitor(), controleModeladorImagem())),
     linhaGerador());
   // Com foto: o modo, a explicação, a área de fotos e o andamento. Só prompt: a caixa de ideias e prompts.
-  const comFoto = el('div', { className: 'pilha gap-3' }, seletorModo, textoModo, fotos.area, caixaReferenciasTodas, caixaInsta, caixaSoGuardar, andamento);
+  const avisoSwap = el('div', { className: 'pilha gap-1' },
+    el('strong', { textContent: 'Character Swap · Sheet + foto existente' }),
+    el('p', { className: 'suave pequeno-texto m-0', textContent: 'Usa o Sheet da modelo e a foto original diretamente com o prompt padrão de Character Swap. Mantém a cena e troca a identidade. Sem leitura ou modelador.' }));
+  const comFoto = el('div', { className: 'pilha gap-3' }, avisoSwap, seletorModo, textoModo, fotos.area, caixaReferenciasTodas, caixaInsta, caixaSoGuardar, andamento);
   // Formato, qualidade e fotos de cada numa linha só (rótulo em cima de cada um), e para onde vai.
   const escolha = (rotulo, seletor) => el('div', { className: 'pilha gap-1' }, el('span', { className: 'suave pequeno-texto', textContent: rotulo }), seletor);
   const escolhas = el('div', { className: 'linha-form alinha-base' },
