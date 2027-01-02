@@ -1387,6 +1387,39 @@
 .flow-download[aria-pressed="true"] {border-color:var(--azul);outline:2px solid var(--azul)}
 .flow-download:disabled {opacity:.75;cursor:default}
 .flow-nome {font-size:11px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* Geração em curso: a referência desfocada indica trabalho ativo; a foto real só aparece ao salvar. */
+.previa-gerando {position:relative;display:grid;place-items:center;overflow:hidden;isolation:isolate;
+  width:max-content;max-width:100%;min-width:100px;min-height:95px;background:var(--cartao2);border-radius:12px;color:#fff}
+.previa-gerando > img {display:block;width:auto;height:auto;max-height:var(--altura-miniatura,220px);max-width:min(100%,480px);object-fit:contain;
+  filter:blur(22px) brightness(.72);transform:scale(1.12)}
+.previa-gerando.sem-referencia {width:clamp(125px,16vw,190px);height:var(--altura-miniatura,220px);background:linear-gradient(135deg,#323b49,#212329 60%,#45403d)}
+.previa-gerando::after {content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 15%,rgba(255,255,255,.12) 46%,transparent 66%);transform:translateX(-100%);animation:fluxo-gerando 2.8s ease-in-out infinite}
+@keyframes fluxo-gerando {0%{transform:translateX(-100%)}100%{transform:translateX(100%)}}
+.previa-gerando .gerando-info {position:absolute;inset:auto 0 0;background:linear-gradient(transparent,rgba(10,13,18,.82));padding:30px 11px 11px;z-index:1;display:flex;flex-direction:column;gap:5px;min-width:0}
+.gerando-info strong {font-size:12px;line-height:1.2}.gerando-info small {font-size:11px;color:#e4e4e4;overflow-wrap:anywhere}
+.gerando-info .gerando-linha {height:3px;width:100%;background:#ffffff36;border-radius:6px;overflow:hidden;margin-top:3px}
+.gerando-linha span {display:block;width:36%;height:100%;background:#fff;border-radius:6px;animation:fluxo-linha 1.7s ease-in-out infinite}
+@keyframes fluxo-linha {0%{transform:translateX(-110%)}100%{transform:translateX(300%)}}
+.previa-gerando.na-fila::after,.previa-gerando.na-fila .gerando-linha span {animation-play-state:paused}
+.previa-gerando.na-fila .gerando-linha {display:none}
+.geracao-resultados {display:flex;gap:10px;align-items:flex-start;flex-wrap:wrap}
+.geracao-pronta {animation:geracao-revelar .45s ease-out}
+@keyframes geracao-revelar {from{opacity:.35}to{opacity:1}}
+#realsnap-lista .rs-foto:has(.previa-gerando) .rs-status-capa {display:none}
+#realsnap-lista .rs-foto .previa-gerando {max-width:100%}
+.studio-visual .previa-gerando {max-height:100%;max-width:100%;height:100%;width:auto;min-width:min(260px,100%)}
+.studio-visual .previa-gerando > img {max-height:100%;max-width:100%;width:auto;height:auto}
+.studio-visual .previa-gerando.sem-referencia {width:min(450px,100%);height:100%}
+.studio-visual .geracao-pronta {max-height:100%;max-width:100%}
+.studio-resultados-trilha {display:flex;justify-content:center;gap:8px;flex-wrap:wrap;flex:none}
+.studio-resultados-trilha button {padding:0;border:1px solid transparent;background:var(--cartao2);border-radius:8px;cursor:pointer;overflow:hidden}
+.studio-resultados-trilha button[aria-current="true"] {outline:2px solid var(--azul)}
+.studio-resultados-trilha img {height:58px;width:auto;max-width:88px;object-fit:contain;display:block}
+.historico-job .previa-gerando {width:100%;min-height:80px;max-height:140px;min-width:0}
+.historico-job .previa-gerando img {max-height:132px;max-width:100%}
+.historico-job .gerando-info {padding:18px 6px 6px}
+.historico-job .gerando-info small {font-size:10px}
+@media(prefers-reduced-motion:reduce) {.previa-gerando::after,.gerando-linha span,.geracao-pronta{animation:none}}
 </style></head>
 <body>
 <header class="barra" id="barra">
@@ -3736,7 +3769,7 @@ function atualizarListaRealsnap(raiz = document) {
   const passa = FILTROS_REALSNAP.find(([chave]) => chave === filtroRealsnapAtual())[2];
   let anterior = null;
   for (const item of itens) {
-    const assinatura = JSON.stringify({ ...item, sheet: temSheetRealsnap(modeloId) });
+    const assinatura = JSON.stringify({ ...item, sheet: temSheetRealsnap(modeloId), visiveis: resultadosRealsnap(item).map(chaveDe) });
     let reg = cartoesRealsnap.get(item.id);
     if (!reg || reg.el.parentNode !== lista) {
       reg = { el: cartaoRealsnap(item, modeloId), assinatura };
@@ -3767,16 +3800,50 @@ function atualizarListaRealsnap(raiz = document) {
   }
 }
 
+function geracaoAtiva(item) {
+  return ['fila', 'escrevendo', 'gerando'].includes(item.status);
+}
+
+function previaGerando({ url, status, etapa, feitas = 0, total = 1 }) {
+  const fila = status === 'fila';
+  const texto = fila ? 'Na fila' : status === 'escrevendo' ? 'Preparando prompt' : 'Gerando imagem';
+  return el('div', { className: 'previa-gerando' + (url ? '' : ' sem-referencia') + (fila ? ' na-fila' : ''),
+    role: 'status', 'aria-label': texto },
+    url ? el('img', { src: url, alt: '', decoding: 'async', loading: 'lazy' }) : null,
+    el('div', { className: 'gerando-info' },
+      el('strong', { textContent: texto + (total > 1 ? ` · ${feitas}/${total}` : '') }),
+      !fila && etapa ? el('small', { textContent: etapa }) : null,
+      el('div', { className: 'gerando-linha', 'aria-hidden': 'true' }, el('span', {}))));
+}
+
+function resultadosRealsnap(item) {
+  const resultados = item.resultados ?? [];
+  if (!resultados.length) return [];
+  const porChave = estado.itensPorTask;
+  return resultados.map(r => porChave?.get(r.taskId)?.find?.(i => i.nome === r.nome)
+    ?? estado.itens.find(i => i.c.taskId === r.taskId && i.nome === r.nome))
+    .filter(i => i && i.c.modeloId === item.modeloId && arquivoLocalDisponivel(i));
+}
+
+function previaRealsnap(item) {
+  return previaGerando({ url: item.refUrl, status: item.status, etapa: item.etapa, feitas: item.feitas, total: item.quantas });
+}
+
 function cartaoRealsnap(item, modeloId) {
   const falhou = ['erro', 'bloqueado'].includes(item.status);
-  const midia = item.refUrl && !falhou
-    ? el('img', { src: item.refUrl, alt: 'Referência', loading: 'lazy', decoding: 'async' })
-    : el('div', { className: 'rs-sem-imagem' }, icone(falhou ? 'x' : 'gerar', 22),
-      el('strong', { textContent: falhou ? 'Falha na geração' : (item.ideia ? 'Ideia' : 'Geração') }),
-      el('p', { textContent: falhou ? (item.erro || 'Abra para ver os detalhes.') : (item.ideia || item.origem || 'Abra para ver o prompt.') }));
+  const pronta = resultadosRealsnap(item).at(-1);
+  const ativa = geracaoAtiva(item);
+  const midia = ativa ? previaRealsnap(item)
+    : pronta && !falhou ? el('img', { src: urlMiniatura(pronta), alt: 'Imagem gerada', loading: 'lazy', decoding: 'async', className: 'geracao-pronta' })
+    : item.refUrl && !falhou
+      ? el('img', { src: item.refUrl, alt: 'Referência', loading: 'lazy', decoding: 'async' })
+      : el('div', { className: 'rs-sem-imagem' }, icone(falhou ? 'x' : 'gerar', 22),
+        el('strong', { textContent: falhou ? 'Falha na geração' : (item.ideia ? 'Ideia' : 'Geração') }),
+        el('p', { textContent: falhou ? (item.erro || 'Abra para ver os detalhes.') : (item.ideia || item.origem || 'Abra para ver o prompt.') }));
+  if (pronta && !ativa && !falhou && midia.tagName === 'IMG') tentarMiniaturaDeNovo(midia, urlMiniatura(pronta), () => { midia.src = urlDe(pronta); });
   const card = el('div', { className: 'rs-foto', id: 'rs-' + item.id, tabIndex: 0, role: 'button',
-    title: 'Abrir referência e detalhes', onclick: () => abrirVisualizadorCriacao(item.id, modeloId) },
-    midia, el('div', { className: 'rs-status-capa' }, ...situacaoRealsnap(item)));
+    title: 'Abrir geração e detalhes', onclick: () => abrirVisualizadorCriacao(item.id, modeloId) },
+    midia, ativa ? null : el('div', { className: 'rs-status-capa' }, ...situacaoRealsnap(item)));
   card.onkeydown = (e) => {
     if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); card.click(); }
   };
@@ -3786,6 +3853,7 @@ function cartaoRealsnap(item, modeloId) {
 let assinaturaCriacao = '';
 function abrirVisualizadorCriacao(id, modeloId) {
   const dialogo = $('criacao-detalhe');
+  if (dialogo.dataset.item !== id) delete dialogo.dataset.resultado;
   dialogo.dataset.item = id;
   dialogo.dataset.modelo = modeloId;
   assinaturaCriacao = '';
@@ -3800,12 +3868,27 @@ function atualizarVisualizadorCriacao() {
   const pos = itens.findIndex(i => i.id === dialogo.dataset.item);
   if (pos < 0) { dialogo.close(); return; }
   const item = itens[pos];
-  const assinatura = JSON.stringify([item, temSheetRealsnap(item.modeloId), itens.map(i => i.id)]);
+  const resultados = resultadosRealsnap(item);
+  const assinatura = JSON.stringify([item, temSheetRealsnap(item.modeloId), itens.map(i => i.id), resultados.map(chaveDe), dialogo.dataset.resultado]);
   if (assinatura === assinaturaCriacao || (dialogo.contains(document.activeElement) && document.activeElement.tagName === 'TEXTAREA')) return;
   assinaturaCriacao = assinatura;
   const navegar = (n) => abrirVisualizadorCriacao(itens[n].id, item.modeloId);
-  const foto = item.refUrl ? el('img', { src: item.refUrl, alt: 'Foto de referência' })
-    : el('div', { className: 'suave', textContent: 'Geração por prompt' });
+  const escolhida = resultados.find(i => chaveDe(i) === dialogo.dataset.resultado);
+  const pronta = escolhida ?? (!geracaoAtiva(item) && dialogo.dataset.resultado !== 'referencia' ? resultados.at(-1) : null);
+  const carregando = geracaoAtiva(item) && !escolhida && dialogo.dataset.resultado !== 'referencia';
+  const foto = carregando ? previaRealsnap(item)
+    : pronta ? el('img', { src: urlDe(pronta), alt: 'Foto gerada', className: 'geracao-pronta' })
+      : item.refUrl ? el('img', { src: item.refUrl, alt: 'Foto de referência' })
+        : el('div', { className: 'suave', textContent: 'Geração por prompt' });
+  const mostrar = (chave) => { dialogo.dataset.resultado = chave; assinaturaCriacao = ''; atualizarVisualizadorCriacao(); };
+  const tiraResultados = el('div', { className: 'studio-resultados-trilha' },
+    item.refUrl ? botao('Referência', 'pequeno', () => mostrar('referencia')) : null,
+    ...resultados.map((i,n) => {
+      const b = el('button', { type: 'button', title: `Resultado ${n + 1}`, onclick: () => mostrar(chaveDe(i)) }, miniatura(i));
+      b.setAttribute('aria-current', String(pronta && chaveDe(pronta) === chaveDe(i)));
+      return b;
+    }),
+    geracaoAtiva(item) ? botao('Em geração', 'pequeno', () => mostrar('')) : null);
   const trilha = el('div', { className: 'studio-trilha' }, ...itens.slice(Math.max(0, pos - 5), pos + 6).map(i => {
     const b = el('button', { type: 'button', title: i.origem || 'Abrir geração', onclick: () => abrirVisualizadorCriacao(i.id, item.modeloId) },
       i.refUrl ? el('img', { src: i.refUrl, alt: '', loading: 'lazy' }) : icone('gerar', 16));
@@ -3814,10 +3897,10 @@ function atualizarVisualizadorCriacao() {
   }));
   trocarFilhos(dialogo, el('div', { className: 'studio-shell' },
     el('header', { className: 'studio-bar' }, botao('', 'redondo neutro', () => dialogo.close(), { icone: 'esquerda', title: 'Voltar à galeria' }),
-      el('span', { className: 'studio-titulo', textContent: 'Referência de criação' }), trilha,
+      el('span', { className: 'studio-titulo', textContent: 'Criação' }), trilha,
       botao('', 'redondo neutro', () => navegar(pos - 1), { icone: 'esquerda', disabled: pos === 0, title: 'Anterior' }),
       botao('', 'redondo neutro', () => navegar(pos + 1), { icone: 'direita', disabled: pos === itens.length - 1, title: 'Próxima' })),
-    el('main', { className: 'studio-main' }, el('div', { className: 'studio-visual' }, foto)),
+    el('main', { className: 'studio-main' }, el('div', { className: 'studio-visual' }, foto), tiraResultados),
     painelRealsnap(item, item.modeloId)));
 }
 $('criacao-detalhe').addEventListener('close', () => {
@@ -4718,9 +4801,7 @@ function painelHistoricoEdicao(item, selecionar) {
         return b;
       }),
       ...jobs.map(t => el('div', { className: 'historico-job' }, el('strong', { textContent: nomeGeradorRealsnap(t.gerador) }),
-        el('span', { textContent: t.erro || (t.status === 'fila' ? 'Na fila' : t.etapa || 'Editando…') }),
-        el('small', { textContent: `${t.feitas || 0}/${t.total || 1} versões` }),
-        t.status !== 'erro' ? el('progress', { ...(t.feitas ? { value: t.feitas, max: t.total || 1 } : {}) }) : null)));
+        t.status !== 'erro' ? previaGerando({ url: t.refUrl, status: t.status, etapa: t.etapa, feitas: t.feitas, total: t.total }) : el('span', { textContent: t.erro || 'Falha na edição' }))));
   };
   painel.atualizar();
   return painel;
@@ -5098,9 +5179,8 @@ function atualizarEdicoesRevisao(painel = $('edicoes-revisao')) {
   painel.dataset.assinatura = assinatura;
   painel.hidden = !ativos.length && !erros.length;
   trocarFilhos(painel,
-    ...ativos.map(t => el('div', { className: 'linha-form gap-2' },
-      el('span', { className: 'etiqueta rodando', textContent: t.status === 'fila' ? 'Na fila' : 'Editando' }),
-      el('span', { className: 'pequeno-texto', textContent: [t.titulo, t.etapa, t.total ? `${t.feitas || 0}/${t.total}` : null].filter(Boolean).join(' · ') }))),
+    ativos.length ? el('div', { className: 'geracao-resultados' }, ...ativos.map(t =>
+      previaGerando({ url: t.refUrl, status: t.status, etapa: t.etapa, feitas: t.feitas, total: t.total }))) : null,
     ...erros.map(t => el('div', { className: 'aviso-erro pequeno-texto', textContent: `${t.titulo} · ${t.erro}${t.feitas ? ` (${t.feitas} de ${t.total} versões salvas)` : ''}` })));
 }
 

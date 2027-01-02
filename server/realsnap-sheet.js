@@ -408,7 +408,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
     return item;
   }
   function publico(item) {
-    const ref = item.referenciaId ? originais.obter(item.referenciaId) : null;
+    const ref = item.referenciaId ? originais.obter(item.referenciaId) : item.cenaId ? originais.obter(item.cenaId) : null;
     return { ...item, refUrl: ref ? urlDoOriginal(ref.arquivo) : null, posicao: vagas.posicao('realsnap', item.id) };
   }
   function cancelarPedido(id) {
@@ -525,12 +525,15 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
           salvarItem(item);
         },
       });
-      await registrarFoto({
+      const salva = await registrarFoto({
         nome: `realsnap-${randomUUID().slice(0, 8)}.${extensaoDaFoto(foto)}`, dados: foto, prompt,
         origem: [item.origem, ROTULO_MODO_ORIGEM[modo], gerador === 'gpt-image' ? ROTULO_GERADOR[gerador] : null].filter(Boolean).join(' · '), modeloId: item.modeloId,
         referenciaId: ref?.id ?? fundo?.id, formatos: item.formatos, grupo: item.grupo,
       });
       const segundos = segundosDesde(inicio);
+      if (salva?.taskId && salva.arquivos?.[0]?.nome) {
+        (item.resultados ??= []).push({ taskId: salva.taskId, nome: salva.arquivos[0].nome });
+      }
       item.feitas++;
       item.segundosFotos.push(segundos);
       registrar(item, `Foto ${k} pronta (${segundos}s)`);
@@ -809,7 +812,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
         conferirGerador(gerador);
         item.gerador = gerador;
       }
-      if (item.status === 'feito') item.feitas = 0;
+      if (item.status === 'feito') { item.feitas = 0; item.resultados = []; }
       if (escolha === 'ambos') {
         // O original segue em 'duas'; o irmão copia o prompt e o resumo e vai para a fila em 'unica'.
         item.modo = 'duas';
@@ -835,6 +838,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
       item.prompt = modoDoItem(item) === MODO_SWAP ? promptSwap() : '';
       item.resumo = '';
       item.feitas = 0;
+      item.resultados = [];
       item.erro = '';
       item.tentativas = 0;
       item.status = 'fila';

@@ -217,18 +217,21 @@
     if (!painel) return;
     const fotos = estado.itens.filter((i) => i.c.taskId.startsWith('gpt-image-') && daModelo(i) && arquivoLocalDisponivel(i) && DESTINOS_APP.ehFoto(i.nome))
       .sort((a, b) => Date.parse(b.c.criadoEm) - Date.parse(a.c.criadoEm));
+    const ativos = (estado.codex.trabalhos ?? []).filter(t => t.tipo === 'gpt-image' && !t.edicao && (!estado.modeloAtivo || estado.modeloAtivo === t.modeloId));
     const erros = (estado.codex.errosGptImage ?? []).filter((t) => !estado.modeloAtivo || estado.modeloAtivo === t.modeloId);
     const limite = limiteDe('gpt-image', 48);
-    const assinatura = JSON.stringify([estado.modeloAtivo, limite, fotos.map((i) => [chaveDe(i), i.etapa, i.formatos]), erros]);
+    const assinatura = JSON.stringify([estado.modeloAtivo, limite, fotos.map((i) => [chaveDe(i), i.etapa, i.formatos]), ativos, erros]);
     if (painel.dataset.assinatura === assinatura) return;
     painel.dataset.assinatura = assinatura;
     trocarFilhos(painel, el('h2', { className: 'm-0', textContent: 'Fotos geradas' }),
       ...erros.slice(0, 3).map((t) => el('div', { className: 'aviso-erro', textContent: `${t.titulo} · ${t.erro}` })),
+      ativos.length ? el('div', { className: 'geracao-resultados' }, ...ativos.map(t =>
+        previaGerando({ url: t.refUrl, status: t.status, etapa: t.etapa, feitas: t.feitas, total: t.total }))) : null,
       fotos.length
-        ? el('div', { className: 'galeria' }, ...comMostrarMais('gpt-image', fotos, 48, (i) => tile(i, {
+        ? el('div', { className: 'galeria revisao-limpa' }, ...comMostrarMais('gpt-image', fotos, 48, (i) => tile(i, {
           semSelecao: true, aoAbrir: () => { estado.listaAtual = fotos; abrir(i); },
         }), () => atualizarResultadosGptImage(painel)))
-        : vazio('fotos', 'Nenhuma foto gerada ainda'));
+        : ativos.length ? null : vazio('fotos', 'Nenhuma foto gerada ainda'));
   }
 
   Object.assign(window, { paginaGptImage, atualizarResultadosGptImage, controleModeladorImagem });

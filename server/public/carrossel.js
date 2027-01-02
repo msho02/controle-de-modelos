@@ -523,6 +523,8 @@ function abrirCarrossel(inicial) {
       c.erro ? el('p', { className: 'suave', textContent: c.erro }) : null,
       palco,
       tira,
+      gerando || fila ? el('div', { className: 'geracao-resultados' }, previaGerando({
+        url: c.base.url, status: c.status, etapa: c.etapa, feitas: c.fotos.length, total: c.quantidade })) : null,
       ...(!aprovado || mudarAprovado ? selecionadas.map(linha) : []),
       ...(!aprovado || mudarAprovado ? fora.map((f) => linha(f)) : []),
       promptDaBase(),
