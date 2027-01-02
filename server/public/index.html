@@ -3137,24 +3137,58 @@ function abrirFlowPrivado(dados) {
 }
 
 function ajustesFlows() {
-  const estadoBox = el('div', { className: 'suave pequeno-texto', textContent: 'Verificando sessão…' });
-  let dados;
-  const abrir = botao('Conectar Google · Abrir Flow', 'azul', () => abrirFlowPrivado(dados), { disabled: true, icone: 'esquerda' });
-  const consultar = async () => {
+  const cache = estado.flowSessao ??= { dados: null, verificando: false, falha: null };
+  const estadoBox = el('div', { className: 'linha-form gap-2', role: 'status' });
+  const indicador = el('span', { className: 'etiqueta' });
+  const mensagem = el('span', { className: 'suave pequeno-texto' });
+  const ultima = el('span', { className: 'suave pequeno-texto' });
+  estadoBox.append(indicador, mensagem, ultima);
+  const abrir = botao('Abrir Google Flow', 'azul', () => abrirFlowPrivado(cache.dados), { disabled: true, icone: 'gerar' });
+  const verificar = botao('Verificar sessão', 'neutro', () => consultar(true), { icone: 'check' });
+  function mostrar() {
+    const dados = cache.dados;
+    const ocupado = cache.verificando;
+    const ativo = !!dados?.browserAtivo && !cache.falha;
+    indicador.className = 'etiqueta ' + (ocupado ? 'rodando' : ativo ? 'feito' : 'erro');
+    indicador.textContent = ocupado ? 'Verificando…' : ativo ? 'Sessão ativa' : 'Indisponível';
+    mensagem.textContent = ocupado ? 'Conferindo navegador e desktop da VPS…' : cache.falha
+      || (ativo ? 'Navegador privado conectado. O login Google fica no Flow.'
+        : dados?.erro || 'Sessão não disponível nesta instalação.');
+    ultima.textContent = dados?.verificadoEm ? 'Verificado às ' + new Date(dados.verificadoEm).toLocaleTimeString('pt-BR') : '';
+    abrir.disabled = !ativo;
+    verificar.disabled = ocupado;
+    verificar.lastChild.textContent = ocupado ? 'Verificando…' : 'Verificar sessão';
+  }
+  async function consultar(manual = false) {
+    if (cache.verificando) return;
+    cache.verificando = true;
+    cache.falha = null;
+    mostrar();
     try {
-      dados = await ler('/api/flow');
-      abrir.disabled = !dados.browserAtivo;
-      estadoBox.textContent = !dados.instalado ? 'Sessão indisponível nesta instalação.'
-        : dados.browserAtivo ? 'Navegador da VPS disponível. Entre com sua conta Google no próprio Flow.' : 'Aguardando o navegador da VPS.';
-    } catch (e) { estadoBox.textContent = e.message; }
-  };
-  const painel = el('section', { className: 'cartao pilha' },
-    el('h2', { textContent: 'Google Flow' }),
-    estadoBox,
-    el('div', { className: 'linha-form' }, abrir, botao('Verificar sessão', 'neutro', consultar)),
-    el('p', { className: 'suave pequeno-texto', textContent: 'A sessão usa um Chrome privado da VPS. Faça o login diretamente na página real do Google. As imagens baixadas no navegador aparecem em Criar › Google Flow.' }),
+      const r = await fetch('/api/flow/status', { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+      if (!r.ok) throw new Error('Não consegui verificar a sessão (HTTP ' + r.status + ').');
+      cache.dados = await r.json();
+      if (manual) {
+        if (cache.dados.browserAtivo) avisar('Sessão do navegador confirmada. Você já pode usar Criar › Google Flow.');
+        else avisarErro(cache.dados.erro || 'Sessão Flow indisponível.');
+      }
+    } catch (e) {
+      cache.falha = e.message || 'O navegador remoto não respondeu.';
+      if (manual) avisarErro(cache.falha);
+    } finally {
+      cache.verificando = false;
+      mostrar();
+      document.querySelector('#flow-ajustes')?.atualizarSessao?.();
+    }
+  }
+  const painel = el('section', { className: 'cartao pilha', id: 'flow-ajustes' },
+    el('h2', { textContent: 'Google Flow' }), estadoBox,
+    el('div', { className: 'linha-form' }, abrir, verificar),
+    el('p', { className: 'suave pequeno-texto', textContent: 'Use a página real do Flow para entrar na conta Google ou continuar uma sessão já conectada. A verificação confirma que o navegador da VPS está acessível.' }),
     botao('Ir para Criar · Flow', 'neutro', () => { estado.modoGerar = 'flow'; gravarLocal('modoGerar', 'flow'); irPara('gerar'); }));
-  consultar();
+  painel.atualizarSessao = mostrar;
+  mostrar();
+  if (!cache.dados && !cache.verificando) consultar();
   return painel;
 }
 

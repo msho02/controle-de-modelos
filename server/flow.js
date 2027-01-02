@@ -4,12 +4,14 @@ const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
 const http = require('node:http');
+const net = require('node:net');
 const crypto = require('node:crypto');
 const { erro, gravarJson, lerJson, ehPng } = require('./base');
 const { lerCorpo, lerBytes } = require('./http');
 
 const PREFIXO = '/flow/browser/';
 const PORTA = 6080;
+const PORTA_VNC = 5909;
 const MAX_BYTES = 32 * 1024 * 1024;
 const EXTENSOES = /\.(png|jpe?g|webp)$/i;
 const URL_BROWSER = PREFIXO + 'vnc.html?autoconnect=1&resize=scale&path=flow/browser/websockify';
@@ -91,14 +93,39 @@ function criarFlow({ pasta, referencias, arquivo, capturas, existeModelo, grupoE
     if (!st.isFile() || st.isSymbolicLink() || !st.size || st.size > MAX_BYTES) throw erro('Arquivo ausente ou maior que 32 MB.');
     return { nome, bytes: st.size, atualizado: st.mtimeMs, id: crypto.createHash('sha256').update(JSON.stringify([nome, st.size, st.mtimeMs])).digest('hex') };
   }
+  function verificarVnc() {
+    return new Promise(resolve => {
+      const socket = net.createConnection({ host: '127.0.0.1', port: PORTA_VNC });
+      let recebido = '';
+      const finalizar = (ok) => { socket.destroy(); resolve(ok); };
+      socket.setTimeout(1500);
+      socket.on('timeout', () => finalizar(false));
+      socket.on('error', () => finalizar(false));
+      socket.on('end', () => finalizar(false));
+      socket.on('data', bytes => {
+        recebido += bytes.toString('ascii');
+        if (recebido.length >= 12) finalizar(/^RFB \d{3}\.\d{3}\n/.test(recebido));
+      });
+    });
+  }
+  async function status() {
+    if (!habilitado) return { instalado: false, browserAtivo: false, verificadoEm: new Date().toISOString() };
+    const [web, vnc] = await Promise.all([
+      fetch('http://127.0.0.1:' + PORTA + '/vnc.html', { signal: AbortSignal.timeout(1500) })
+        .then(async r => { await r.body?.cancel(); return r.ok; }).catch(() => false),
+      verificarVnc(),
+    ]);
+    return { instalado: true, browserAtivo: web && vnc, browserUrl: URL_BROWSER, referencias: Boolean(referencias),
+      verificadoEm: new Date().toISOString(),
+      erro: !web ? 'A página do navegador remoto não respondeu.' : !vnc ? 'O desktop remoto não respondeu.' : null };
+  }
   async function listar() {
     if (!habilitado) return { instalado: false, arquivos: [] };
     const nomes = await fsp.readdir(pasta).catch(() => []);
     const arquivos = (await Promise.all(nomes.filter(n => EXTENSOES.test(n)).map(n => ficha(n).catch(() => null))))
       .filter(Boolean).sort((a,b) => b.atualizado - a.atualizado).map(f => ({ ...f, importado: importados[f.id] ?? null }));
-    const browserAtivo = await fetch('http://127.0.0.1:' + PORTA + '/vnc.html', { signal: AbortSignal.timeout(1500) })
-      .then(async r => { await r.body?.cancel(); return r.ok; }).catch(() => false);
-    return { instalado: true, browserAtivo, browserUrl: URL_BROWSER, referencias: Boolean(referencias), arquivos };
+    const { verificadoEm, ...sessao } = await status();
+    return { ...sessao, arquivos };
   }
   async function lerDownload(nome, id) {
     const f = await ficha(nome);
@@ -146,6 +173,7 @@ function criarFlow({ pasta, referencias, arquivo, capturas, existeModelo, grupoE
   }
   const rotas = {
     'GET /api/flow': () => listar(),
+    'GET /api/flow/status': () => status(),
     'GET /api/flow/imagem': async ({ params, res }) => {
       const { dados, ext } = await lerDownload(params.get('nome'), params.get('id'));
       res.writeHead(200, { 'Content-Type': ext === 'jpg' ? 'image/jpeg' : 'image/' + ext, 'Cache-Control': 'private, max-age=60', 'X-Content-Type-Options': 'nosniff' });
