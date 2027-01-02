@@ -51,7 +51,7 @@ function criarCenaFixa({ originais, realsnap, gerarImagem, registrarFoto }) {
     const { dados } = await gerarImagem({ imagens: [caminho, ...identidade], prompt: promptFinal, formato: await formatoDaFoto(caminho),
       resolucao: '1K', nome: 'Cenário fixo ' + cena.nome });
     return registrarFoto({ nome: 'cena-' + randomUUID().slice(0, 8) + '.' + extensaoDaFoto(dados), dados, prompt: promptFinal,
-      origem: 'Cenário fixo · ' + cena.nome, modeloId, formatos: [destino], grupo: null });
+      origem: 'Cenário fixo · ' + cena.nome, referenciaId: cena.id, modeloId, formatos: [destino], grupo: null });
   }
 
   return { limpar, gerar };

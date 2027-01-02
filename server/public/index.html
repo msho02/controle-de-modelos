@@ -762,6 +762,15 @@
   .geracao-topo { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
   .geracao-topo .espaco { flex:1; }
   .geracao .galeria { grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; }
+  .geracao .galeria.comparacao-simples { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+  .comparacao-foto { min-width:0; margin:0; display:grid; gap:6px; }
+  .comparacao-foto figcaption { font-size:var(--t-s); font-weight:600; color:var(--texto2); }
+  .comparacao-foto .tile { cursor:pointer; }
+  .comparacao-foto .referencia-revisao { aspect-ratio:3/4; border-radius:var(--r); overflow:hidden; background:var(--preench); }
+  .comparacao-foto .referencia-revisao img, .comparacao-foto .tile > img { display:block; width:100%; height:100%; object-fit:contain; }
+  .escolha-vista.lado.comparacao-revisao { gap:12px; }
+  .comparacao-revisao .comparacao-rotulo { position:absolute; top:12px; left:12px; padding:5px 9px; background:var(--veu); color:var(--branco); font-size:var(--t-s); border-radius:5px; z-index:1; }
+
   .tile .numero { border:0; position:absolute; top:8px; left:8px; display:grid; place-items:center; width:24px; height:24px; border-radius:50%; background:var(--veu); color:var(--branco); font-weight:700; font-size:var(--t-s); }
   .palco.escolha { display:grid; grid-template-columns:minmax(0,1fr); grid-template-rows:minmax(0,1fr) auto; place-items:stretch; place-content:stretch; padding:0; }
   .escolha-vista { position:relative; display:grid; place-items:center; min-height:0; overflow:hidden; }
@@ -4199,6 +4208,11 @@ function gruposDe(lista) {
   return [...grupos.values()];
 }
 
+function referenciaDaGeracao(c) {
+  const ref = original(c.origem?.referencia);
+  return ref?.url && DESTINOS_APP.ehFoto(ref.nome) ? ref : null;
+}
+
 function galeriaPorGeracao(lista, vazioEl, { atualizarLista = true } = {}) {
   if (atualizarLista) estado.listaAtual = lista;
   if (!lista.length) return el('div', { className: 'galeria' }, vazioEl);
@@ -4215,6 +4229,19 @@ function galeriaPorGeracao(lista, vazioEl, { atualizarLista = true } = {}) {
   const faltam = lista.length - somadas;
   const secoes = el('div', { className: 'geracoes' }, ...mostradas.map((g) => {
     const lote = loteDe(g.c.loteId);
+    const referencia = referenciaDaGeracao(g.c);
+    const resultados = g.itens.map((i, n) => {
+      const foto = tile(i, {
+        rapidas: rapidasRevisar,
+        numero: g.itens.length > 1 ? n + 1 : null,
+        aoAbrir: () => abrirEscolha(g.taskId, n),
+      });
+      return referencia ? el('figure', { className: 'comparacao-foto' },
+        el('figcaption', { textContent: g.itens.length > 1 ? `Depois · ${n + 1}` : 'Depois' }), foto) : foto;
+    });
+    const antes = referencia ? el('figure', { className: 'comparacao-foto' },
+      el('figcaption', { textContent: 'Antes' }),
+      el('div', { className: 'referencia-revisao' }, el('img', { src: referencia.url, alt: 'Foto de referência', loading: 'lazy' }))) : null;
     return el('section', { className: 'geracao' },
       el('div', { className: 'geracao-topo' },
         el('strong', { textContent: plural(g.itens.length, 'foto', 'fotos') }),
@@ -4222,11 +4249,7 @@ function galeriaPorGeracao(lista, vazioEl, { atualizarLista = true } = {}) {
         el('span', { className: 'espaco' }),
         botao(g.c.porFoto ? 'Revisar uma por uma' : g.itens.length > 1 ? 'Escolher' : 'Abrir', 'pequeno azul', () => abrirEscolha(g.taskId), { icone: 'check' }),
         botao('', 'redondo perigo', () => reprovarGeracao(g), { icone: 'lixo', title: 'Reprovar todas desta geração' })),
-      el('div', { className: 'galeria' }, ...g.itens.map((i, n) => tile(i, {
-        rapidas: rapidasRevisar,
-        numero: g.itens.length > 1 ? n + 1 : null,
-        aoAbrir: () => abrirEscolha(g.taskId, n),
-      }))));
+      el('div', { className: 'galeria' + (referencia && g.itens.length === 1 ? ' comparacao-simples' : '') }, antes, ...resultados));
   }));
   if (faltam <= 0) return secoes;
   const mais = botao(`Mostrar mais ${Math.min(faltam, PASSO_GALERIA)}`, '', () => { estado.limiteGeracoes = limite + PASSO_GALERIA; desenhar(); });
@@ -4377,7 +4400,12 @@ function desenharEscolha() {
   const mudarFoto = (k) => { estado.escolhaIndice = k; desenharEscolha(); };
 
   let vista;
-  if (estado.ladoALado && n > 1) {
+  const referencia = referenciaDaGeracao(g.c);
+  if (referencia && n === 1 && atual.status === 'salvo') {
+    vista = el('div', { className: 'escolha-vista lado comparacao-revisao' },
+      el('figure', {}, el('img', { src: referencia.url, alt: 'Foto de referência' }), el('span', { className: 'comparacao-rotulo', textContent: 'Antes' })),
+      el('figure', {}, imagem(atual), el('span', { className: 'comparacao-rotulo', textContent: 'Depois' })));
+  } else if (estado.ladoALado && n > 1) {
     vista = el('div', { className: 'escolha-vista lado' }, ...g.itens.map((i, k) => {
       const f = el('figure', { className: k === estado.escolhaIndice ? 'atual' : '' }, imagem(i), el('span', { className: 'numero', textContent: k + 1 }));
       f.onclick = () => mudarFoto(k);

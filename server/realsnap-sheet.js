@@ -528,7 +528,7 @@ function criarRealsnap({ arquivo, originais, existeModelo, escritor, gerarImagem
       await registrarFoto({
         nome: `realsnap-${randomUUID().slice(0, 8)}.${extensaoDaFoto(foto)}`, dados: foto, prompt,
         origem: [item.origem, ROTULO_MODO_ORIGEM[modo], gerador === 'gpt-image' ? ROTULO_GERADOR[gerador] : null].filter(Boolean).join(' · '), modeloId: item.modeloId,
-        formatos: item.formatos, grupo: item.grupo,
+        referenciaId: ref?.id ?? fundo?.id, formatos: item.formatos, grupo: item.grupo,
       });
       const segundos = segundosDesde(inicio);
       item.feitas++;
