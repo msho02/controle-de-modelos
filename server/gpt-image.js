@@ -105,6 +105,20 @@ function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, arqu
       await t.vaga.pronto;
       signal.throwIfAborted();
       t.status = 'gerando';
+      if (t.edicao) {
+        const anexos = [t.fonte.caminho];
+        if (t.extra) anexos.push(t.extra.caminho);
+        await Promise.all(anexos.map((a) => conferirFoto(a, 'Imagem da edição')));
+        sessao = await abrirCodex({ signal, somenteImagem: true, aoEvento: (e) =>
+          mudarEtapa(t, e === 'enviando' ? 'Enviando imagens para edição' : ETAPAS[e] || 'Editando') });
+        const dados = await sessao.gerar({ anexos, prompt: t.ajuste,
+          nota: 'Edit image 1. Preserve all unspecified details and framing.' + (t.extra ? ' Image 2 is a visual reference only.' : '') });
+        signal.throwIfAborted();
+        await capturas.registrarFotoGerada({ taskId: t.id, nome: 'edicao.png', dados, prompt: t.ajuste,
+          modeloId: t.modeloId, formatos: t.formatos, grupo: t.grupo });
+        trabalhos.delete(t.id);
+        return;
+      }
       mudarEtapa(t, 'Preparando referência e Sheet');
       const sheet = sheetDaModelo(t.modeloId, t.sheetId);
       await Promise.all([conferirFoto(t.fonte.caminho, 'A foto de referência'), conferirFoto(sheet.caminho, 'O Sheet')]);
@@ -149,17 +163,28 @@ function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, arqu
     if (typeof modeloId !== 'string' || !modeloId) throw erro('Escolha a modelo que vai aparecer na foto.');
     if (!existeModelo(modeloId)) throw erro('Modelo não encontrada.', 404);
     const fonte = fonteDaFoto(referencia);
-    const sheet = sheetDaModelo(modeloId, sheetId);
+    const edicao = dados.edicao === true;
+    let extra, alvo;
+    if (edicao) {
+      if (!ajuste.trim()) throw erro('Descreva a alteração.');
+      alvo = referencia.taskId && capturas.acharArquivo(referencia.taskId, referencia.nome);
+      if (!alvo || alvo.c.modeloId !== modeloId || alvo.a.etapa !== 'nova') throw erro('Selecione uma foto desta modelo em Revisar.');
+      if (dados.extraId) {
+        if (originais.obter(dados.extraId)?.tipo !== 'referencia') throw erro('Referência inválida.');
+        extra = fonteDaFoto({ originalId: dados.extraId });
+      }
+    }
+    const sheet = edicao ? { id: null } : sheetDaModelo(modeloId, sheetId);
     const observacao = ajuste.trim();
     const modeladorPersonalizado = modelador.personalizado();
     const iguais = [...trabalhos.values()].filter((t) => t.modeloId === modeloId && t.sheetId === sheet.id && t.fonte.chave === fonte.chave
-      && t.ajuste === observacao && t.modeladorPersonalizado === modeladorPersonalizado);
+      && t.edicao === edicao && t.extra?.chave === extra?.chave && t.ajuste === observacao && t.modeladorPersonalizado === modeladorPersonalizado);
     const emCurso = iguais.find((t) => t.status !== 'erro');
     if (emCurso) return publico(emCurso);
     for (const anterior of iguais) trabalhos.delete(anterior.id);
     const id = `${TIPO}-${randomUUID()}`;
     const vaga = vagas.pedir({ tipo: TIPO, id, titulo: `GPT Image · ${fonte.nome}` });
-    const t = { id, modeloId, sheetId: sheet.id, fonte, ajuste: observacao, modeladorPersonalizado,
+    const t = { id, modeloId, edicao, extra, formatos: alvo?.a.formatos, grupo: alvo?.a.grupo, sheetId: sheet.id, fonte, ajuste: observacao, modeladorPersonalizado,
       status: 'fila', desde: relogio().toISOString(), vaga, controle: new AbortController() };
     trabalhos.set(id, t);
     t.fim = executar(t);
