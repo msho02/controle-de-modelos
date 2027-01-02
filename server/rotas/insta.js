@@ -5,6 +5,7 @@ const { lerBytes, lerCorpo } = require('../http');
 const { MAX_MIDIA } = require('../zip');
 const { EXT_ORIGINAL } = require('../cadastros');
 const { urlDoOriginal } = require('./cadastros');
+const fs = require('node:fs');
 
 function rotasInsta({ insta, originais, capturas, existeModelo, emUso = () => false, aLixeira = async () => {} }) {
   const resumoOriginal = (o) => ({ ...o, url: urlDoOriginal(o.arquivo) });
@@ -28,7 +29,12 @@ function rotasInsta({ insta, originais, capturas, existeModelo, emUso = () => fa
       const item = insta.receber({ nome, tipo: params.get('tipo'), dados: await lerBytes(req, MAX_MIDIA), meta });
       return { item: comUrl(item), original: resumoOriginal(originais.obter(item.originalId)) };
     },
-    'GET /api/insta': () => ({ itens: insta.listar().map(comUrl) }),
+    'GET /api/insta': () => ({
+      itens: insta.listar().filter((item) => {
+        const original = originais.obter(item.originalId);
+        return original && fs.existsSync(originais.caminho(original));
+      }).map(comUrl),
+    }),
     'POST /api/insta/marcar': async ({ req }) => {
       const { ids, situacao } = await lerCorpo(req);
       return { mudaram: insta.marcar(ids, situacao) };
