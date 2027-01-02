@@ -238,12 +238,13 @@ function criarCapturas({ biblioteca, temporarios, relogio = () => new Date(), fo
   }
 
   // Foto gerada pelo app entra em Revisar com o prompt. Um destino informado já fica marcado para a aprovação.
-  async function registrarFotoGerada({ nome, dados, prompt, modeloId, formatos, grupo, taskId = `realsnap-${crypto.randomUUID()}`, referenciaId }) {
+  async function registrarFotoGerada({ nome, dados, prompt, modeloId, formatos, grupo, taskId = `realsnap-${crypto.randomUUID()}`, referenciaId, edicao }) {
     const nomeArquivo = nomeSeguro(nome);
     const validos = (formatos ?? []).filter((f) => formatosValidos.includes(f));
     if (mapa.has(taskId)) throw erro('Esta geração já foi salva.', 409);
     const c = novaCaptura(taskId);
     c.prompt = String(prompt);
+    if (edicao) c.edicao = edicao;
     definirModelo(c, modeloId || undefined);
     if (referenciaId) registrarOrigem(c, { referencia: referenciaId });
     c.arquivos.push({ nome: nomeArquivo, tipo: 'imagem', etapa: 'nova', formatos: validos, datas: {}, status: 'salvo', erro: null,

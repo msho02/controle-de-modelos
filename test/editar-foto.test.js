@@ -28,6 +28,8 @@ for (const extraId of [undefined, 'ref']) test('Edição em Revisar ' + (extraId
   assert.deepEqual(pedido.anexos, arquivos.slice(0, extraId ? 2 : 1));
   assert.notEqual(copia.taskId, 'base');
   assert.deepEqual(copia.formatos, ['feed']);
+  assert.equal(copia.edicao.raiz, 'base/foto.png');
+  assert.equal(copia.edicao.de, 'base/foto.png');
   assert.deepEqual(fs.readFileSync(arquivos[0]), bytes);
 });
 
@@ -66,6 +68,8 @@ test('Seedream usa as opções escolhidas e salva cada versão separadamente', a
   }
   assert.equal(salvas.length, 3);
   assert.equal(new Set(salvas.map(f => f.taskId)).size, 3);
+  assert.deepEqual(salvas.map(f => f.edicao.indice), [1, 2, 3]);
+  assert.ok(salvas.every(f => f.edicao.raiz === 'base/foto.png' && f.edicao.trabalho === trabalho.id));
   assert.ok(salvas.every(f => f.modeloId === 'm' && f.formatos.includes('stories')));
   assert.deepEqual(fs.readFileSync(caminhoFoto), bytes);
 });

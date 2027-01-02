@@ -1301,6 +1301,24 @@
   padding:0;border:1px solid var(--linha);border-radius:16px;overflow:hidden;box-shadow:0 20px 65px #0005;
 }
 .studio-shell {display:grid;grid-template-columns:minmax(0,1fr) minmax(255px,310px);grid-template-rows:54px minmax(0,1fr);height:100%;min-height:0;background:var(--fundo,var(--cartao))}
+.studio-com-historico {grid-template-columns:minmax(115px,168px) minmax(0,1fr) minmax(235px,290px)}
+.studio-com-historico.studio-hud-oculto {grid-template-columns:minmax(115px,168px) minmax(0,1fr)}
+.studio-hud-oculto > .studio-lateral {display:none}
+.studio-historico {min-height:0;overflow:auto;min-width:0;padding:13px 10px;display:flex;flex-direction:column;gap:12px;border-right:1px solid var(--linha)}
+.studio-historico h3 {margin:0;color:var(--texto2);font-size:12px}
+.historico-versao,.historico-job {border:0;display:flex;flex-direction:column;gap:5px;text-align:left;background:var(--cartao2);color:var(--texto);padding:7px;border-radius:10px;overflow:hidden;font:inherit;font-size:12px}
+.historico-versao {cursor:pointer}
+.historico-versao[aria-current="true"] {outline:2px solid var(--azul);outline-offset:-2px}
+.historico-versao img {height:auto;width:100%;max-height:160px;object-fit:contain;border-radius:7px}
+.historico-versao small,.historico-job small {color:var(--texto2);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow-wrap:anywhere}
+.historico-job progress {width:100%;height:5px}
+@media(max-width:800px) {
+  .studio-com-historico,.studio-com-historico.studio-hud-oculto {grid-template-columns:minmax(0,1fr);grid-template-rows:48px 120px minmax(340px,60dvh) auto}
+  .studio-com-historico .studio-historico {flex-direction:row;align-items:center;border-right:0;border-bottom:1px solid var(--linha);overflow:auto;padding:7px}
+  .studio-historico h3 {flex:0 0 auto}
+  .historico-versao,.historico-job {flex:0 0 94px;max-height:110px}
+  .historico-versao img {height:56px;width:auto}
+}
 .studio-bar {grid-column:1/-1;display:flex;align-items:center;gap:12px;padding:8px 15px;border-bottom:1px solid var(--linha);min-width:0}
 .studio-bar > .espaco {flex:1}
 .studio-bar .studio-titulo {font-size:14px;font-weight:500;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:30%}
@@ -1356,6 +1374,12 @@
   .studio-composer .seg button {padding-inline:6px}
   .studio-composer .proporcao-menu {min-width:85px;position:static}
   .studio-composer .proporcao-opcoes {position:fixed;top:58px;bottom:auto;left:12px;right:12px;width:auto;max-height:calc(100dvh - 78px);overflow:auto}
+}
+@media(max-width:800px) {
+ .studio-shell.studio-com-historico {grid-template-columns:minmax(0,1fr);grid-template-rows:48px 120px minmax(340px,60dvh) auto}
+ .studio-shell.studio-com-historico.studio-hud-oculto {grid-template-columns:minmax(0,1fr)}
+ .studio-com-historico .studio-bar {gap:5px;padding:5px}
+ .studio-com-historico .studio-hud-toggle {font-size:11px;padding-inline:6px}
 }
 </style></head>
 <body>
@@ -4485,7 +4509,75 @@ function galeriaPorGeracao(lista, vazioEl, { atualizarLista = true } = {}) {
   return el('div', {}, secoes, el('div', { className: 'flex centro mt-4' }, mais));
 }
 
-const grupoAtual = () => gruposDe(estado.listaAtual).find((g) => g.taskId === estado.escolhaTask) ?? null;
+function grupoAtual() {
+  let grupo = gruposDe(estado.listaAtual).find(g => g.taskId === estado.escolhaTask);
+  if (!grupo && estado.escolhaTask && estado.pagina === 'revisar') {
+    const itens = estado.itens.filter(i => i.c.taskId === estado.escolhaTask && i.etapa === 'nova' && daModelo(i));
+    if (itens.length) {
+      estado.listaAtual = [...estado.listaAtual, ...itens];
+      grupo = gruposDe(itens)[0];
+    }
+  }
+  return grupo ?? null;
+}
+
+const raizEdicao = item => item.c.edicao?.raiz ?? chaveDe(item);
+function painelHistoricoEdicao(item, selecionar) {
+  const painel = el('aside', { className: 'studio-historico' });
+  painel.atualizar = (atual = item) => {
+    const raiz = raizEdicao(atual);
+    const fotos = estado.itens.filter(i => i.c.modeloId === atual.c.modeloId && raizEdicao(i) === raiz && arquivoLocalDisponivel(i));
+    if (!fotos.some(i => chaveDe(i) === chaveDe(atual)) && arquivoLocalDisponivel(atual)) fotos.push(atual);
+    fotos.sort((a,b) => (a.c.edicao ? 1 : 0) - (b.c.edicao ? 1 : 0) || Date.parse(a.c.criadoEm) - Date.parse(b.c.criadoEm));
+    const jobs = [...(estado.codex.trabalhos ?? []), ...(estado.codex.errosGptImage ?? [])]
+      .filter(t => t.edicaoRaiz === raiz && t.modeloId === atual.c.modeloId);
+    const assinatura = JSON.stringify([chaveDe(atual), fotos.map(i => [chaveDe(i),i.etapa]), jobs]);
+    if (painel.dataset.assinatura === assinatura) return;
+    painel.dataset.assinatura = assinatura;
+    trocarFilhos(painel, el('h3', { textContent: 'Histórico' }),
+      ...fotos.map(i => {
+        const meta = i.c.edicao;
+        const b = el('button', { type: 'button', className: 'historico-versao', disabled: i.etapa !== 'nova',
+          onclick: () => selecionar(i), title: meta ? i.c.prompt || 'Versão editada' : 'Imagem original' },
+          miniatura(i),
+          el('span', { textContent: meta ? nomeGeradorRealsnap(meta.gerador) : 'Original' }),
+          meta ? el('small', { textContent: i.c.prompt || 'Edição' }) : null,
+          i.etapa !== 'nova' ? el('small', { textContent: 'Aprovada' }) : null);
+        b.setAttribute('aria-current', String(chaveDe(i) === chaveDe(atual)));
+        return b;
+      }),
+      ...jobs.map(t => el('div', { className: 'historico-job' }, el('strong', { textContent: nomeGeradorRealsnap(t.gerador) }),
+        el('span', { textContent: t.erro || (t.status === 'fila' ? 'Na fila' : t.etapa || 'Editando…') }),
+        el('small', { textContent: `${t.feitas || 0}/${t.total || 1} versões` }),
+        t.status !== 'erro' ? el('progress', { ...(t.feitas ? { value: t.feitas, max: t.total || 1 } : {}) }) : null)));
+  };
+  painel.atualizar();
+  return painel;
+}
+
+function atualizarHistoricosEdicao() {
+  for (const painel of document.querySelectorAll('dialog[open] .studio-historico')) painel.atualizar?.();
+}
+
+function botaoHudStudio() {
+  const b = botao('', 'neutro', () => {
+    const oculto = !lerLocal('studioHudOculto', false);
+    gravarLocal('studioHudOculto', oculto);
+    for (const shell of document.querySelectorAll('.studio-com-historico')) {
+      shell.classList.toggle('studio-hud-oculto', oculto);
+      for (const controle of shell.querySelectorAll('.studio-hud-toggle')) {
+        controle.lastChild.textContent = oculto ? 'Mostrar painel' : 'Ocultar painel';
+        controle.setAttribute('aria-expanded', String(!oculto));
+      }
+    }
+  });
+  b.classList.add('studio-hud-toggle');
+  b.append(el('span', { textContent: lerLocal('studioHudOculto', false) ? 'Mostrar painel' : 'Ocultar painel' }));
+  b.setAttribute('aria-expanded', String(!lerLocal('studioHudOculto', false)));
+  return b;
+}
+
+const classeStudioHistorico = () => 'studio-shell studio-com-historico' + (lerLocal('studioHudOculto', false) ? ' studio-hud-oculto' : '');
 
 function editarEmRevisao(item) {
   const dialogo = $('formulario');
@@ -4535,9 +4627,10 @@ function editarEmRevisao(item) {
     controles.forEach(c => { c.disabled = true; });
     try {
       if (foto && !extraId) extraId = (await enviarArquivo('/api/originais?' + new URLSearchParams({ tipo: 'referencia', nome: foto.name }), foto)).id;
-      await postar('/api/codex/imagem', { ...dados, extraId });
-      if (confirmar.isConnected) dialogo.close();
-      avisar(`Edição na fila do ${nomeGeradorRealsnap(gerador)}. As novas versões vão para Revisar.`);
+      const trabalho = await postar('/api/codex/imagem', { ...dados, extraId });
+      if (trabalho?.id) estado.codex.trabalhos = [...(estado.codex.trabalhos ?? []).filter(t => t.id !== trabalho.id), trabalho];
+      if (confirmar.isConnected) { prompt.value = ''; mensagem.textContent = 'Edição enviada. Acompanhe pelo histórico.'; historico.atualizar(item); }
+      avisar(`Edição na fila do ${nomeGeradorRealsnap(gerador)}.`);
       await atualizar(true);
     } catch (e) { mensagem.textContent = e.message; avisarErro(e.message); }
     finally { confirmar.disabled = false; controles.forEach((c,k) => { c.disabled = estados[k]; }); }
@@ -4547,16 +4640,29 @@ function editarEmRevisao(item) {
     el('div', { className: 'midia-controles' }, botao('+ Referência', 'neutro', () => arquivo.click(), { title: 'Anexar uma imagem de referência' }),
       motor, proporcao, qualidade, quantidade, el('span', { className: 'espaco' }), confirmar),
     mensagem);
+  const imagemAtual = el('img', { src: urlDe(item), alt: 'Foto atual' });
+  const miniAtual = el('img', { className: 'ref-lateral', src: urlDe(item), alt: 'Imagem selecionada' });
+  const historico = painelHistoricoEdicao(item, (nova) => {
+    if (confirmar.disabled) return;
+    item = nova;
+    imagemAtual.src = miniAtual.src = urlDe(nova);
+    historico.atualizar(nova);
+    if (!estado.listaAtual.some(i => chaveDe(i) === chaveDe(nova))) estado.listaAtual.push(nova);
+    abrirEscolha(nova.c.taskId, gruposDe(estado.listaAtual).find(g => g.taskId === nova.c.taskId).itens.findIndex(i => i.nome === nova.nome));
+  });
+  const atualizarHistorico = historico.atualizar;
+  historico.atualizar = () => atualizarHistorico(item);
   delete dialogo.dataset.painel;
   dialogo.classList.add('studio-dialog');
-  trocarFilhos(dialogo, el('div', { className: 'studio-shell studio-editar' },
+  trocarFilhos(dialogo, el('div', { className: classeStudioHistorico() + ' studio-editar' },
     el('header', { className: 'studio-bar' }, botao('', 'redondo neutro', () => dialogo.close(), { icone: 'esquerda', title: 'Voltar à revisão' }),
       el('span', { className: 'studio-titulo', textContent: 'Editar foto' }), el('span', { className: 'espaco' }),
-      botao('', 'redondo neutro', () => dialogo.close(), { icone: 'x', title: 'Fechar' })),
-    el('main', { className: 'studio-main' }, el('div', { className: 'studio-visual' }, el('img', { src: urlDe(item), alt: 'Foto atual' })), composer),
+      botaoHudStudio(), botao('', 'redondo neutro', () => dialogo.close(), { icone: 'x', title: 'Fechar' })),
+    historico,
+    el('main', { className: 'studio-main' }, el('div', { className: 'studio-visual' }, imagemAtual), composer),
     el('aside', { className: 'studio-lateral' },
       el('h3', { textContent: 'Edição' }), el('strong', { textContent: modelo(item.c.modeloId)?.nome || 'Modelo' }),
-      el('img', { className: 'ref-lateral', src: urlDe(item), alt: 'Imagem original' }),
+      miniAtual,
       notaGerador, el('p', { className: 'suave pequeno-texto', textContent: 'As novas versões aparecem em Revisar. A foto atual fica guardada.' }))));
   if (!dialogo.open) dialogo.showModal();
   aoFecharDeVez(dialogo, () => {
@@ -4744,11 +4850,16 @@ function desenharEscolha() {
     b.setAttribute('aria-current', String(gr.taskId === g.taskId));
     return b;
   }));
-  trocarFilhos($('detalhe'), el('div', { className: 'studio-shell' },
+  const historico = painelHistoricoEdicao(atual, i => {
+    if (!estado.listaAtual.some(f => chaveDe(f) === chaveDe(i))) estado.listaAtual.push(i);
+    abrirEscolha(i.c.taskId, gruposDe(estado.listaAtual).find(g => g.taskId === i.c.taskId).itens.findIndex(f => f.nome === i.nome));
+  });
+  trocarFilhos($('detalhe'), el('div', { className: classeStudioHistorico() },
     el('header', { className: 'studio-bar' }, botao('', 'redondo neutro', () => $('detalhe').close(), { icone: 'esquerda', title: 'Voltar à galeria' }),
       el('span', { className: 'studio-titulo', textContent: 'Revisar foto' }), trilha,
       botao('', 'redondo neutro', () => outraGeracao(-1), { icone: 'esquerda', disabled: pos <= 0, title: 'Anterior' }),
-      botao('', 'redondo neutro', () => outraGeracao(1), { icone: 'direita', disabled: pos >= grupos.length - 1, title: 'Próxima' })),
+      botao('', 'redondo neutro', () => outraGeracao(1), { icone: 'direita', disabled: pos >= grupos.length - 1, title: 'Próxima' }), botaoHudStudio()),
+    historico,
     el('main', { className: 'studio-main' }, el('div', { className: 'palco escolha' }, vista, tira),
       el('div', { className: 'studio-acoes-centro' },
         botao('Editar foto', 'azul', () => editarEmRevisao(atual), { icone: 'editar', disabled: !atual.c.modeloId || atual.status !== 'salvo' }),
@@ -11299,6 +11410,7 @@ async function atualizarVolta(forcar) {
       }
       atualizarResultadosGptImage();
       atualizarEdicoesRevisao();
+      atualizarHistoricosEdicao();
     } finally { atualizacaoPassiva = false; }
   } catch (e) {
     // Só falha de rede é "servidor fechado"; erro ao desenhar a tela não pode se esconder atrás disso.

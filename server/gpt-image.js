@@ -94,7 +94,7 @@ function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, gera
 
   function publico(t) {
     return { tipo: TIPO, id: t.id, modeloId: t.modeloId, titulo: tituloDe(t.gerador, t.fonte.nome),
-      edicao: t.edicao, gerador: t.gerador, status: t.status, etapa: t.etapa, desde: t.desde, posicao: filaDe(t.gerador).posicao(TIPO, t.id), refUrl: t.fonte.url, erro: t.erro,
+      edicao: t.edicao, edicaoRaiz: t.edicaoRaiz, edicaoDe: t.edicao ? t.fonte.chave : undefined, gerador: t.gerador, status: t.status, etapa: t.etapa, desde: t.desde, posicao: filaDe(t.gerador).posicao(TIPO, t.id), refUrl: t.fonte.url, erro: t.erro,
       feitas: t.feitas, total: t.quantas, detalhe: t.edicao ? 'Edição de foto' : t.modeladorPersonalizado ? 'Modelador personalizado' : '' };
   }
 
@@ -133,7 +133,8 @@ function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, gera
           signal.throwIfAborted();
           await capturas.registrarFotoGerada({ taskId: k === 1 ? t.id : `${t.id}-${k}`,
             nome: `edicao.${extensaoDaFoto(dados)}`, dados, prompt: t.ajuste,
-            modeloId: t.modeloId, formatos: t.formatos, grupo: t.grupo });
+            modeloId: t.modeloId, formatos: t.formatos, grupo: t.grupo,
+            edicao: { raiz: t.edicaoRaiz, de: t.fonte.chave, trabalho: t.id, gerador: t.gerador, indice: k, total: t.quantas } });
           t.feitas++;
         }
         trabalhos.delete(t.id);
@@ -213,7 +214,7 @@ function criarGptImage({ capturas, originais, existeModelo, sheetDe, vagas, gera
     for (const anterior of iguais) trabalhos.delete(anterior.id);
     const id = `${gerador === 'seedream' ? 'seedream-edicao' : TIPO}-${randomUUID()}`;
     const vaga = filaDe(gerador).pedir({ tipo: TIPO, id, titulo: tituloDe(gerador, fonte.nome) });
-    const t = { id, modeloId, edicao, gerador, formato, resolucao, quantas, feitas: 0, extra, formatos: alvo?.a.formatos, grupo: alvo?.a.grupo, sheetId: sheet.id, fonte, ajuste: observacao, modeladorPersonalizado,
+    const t = { id, modeloId, edicao, edicaoRaiz: edicao ? (alvo.c.edicao?.raiz ?? fonte.chave) : undefined, gerador, formato, resolucao, quantas, feitas: 0, extra, formatos: alvo?.a.formatos, grupo: alvo?.a.grupo, sheetId: sheet.id, fonte, ajuste: observacao, modeladorPersonalizado,
       status: 'fila', desde: relogio().toISOString(), vaga, controle: new AbortController() };
     trabalhos.set(id, t);
     t.fim = executar(t);
