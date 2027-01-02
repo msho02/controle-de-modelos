@@ -3159,16 +3159,18 @@ function ajustesFlows() {
 }
 
 function paginaFlow(modos, modeloId) {
-  const selecao = new Set();
+  estado.flowPorModelo ??= {};
+  const sessao = estado.flowPorModelo[modeloId] ??= { selecao: new Set(), nota: '', importando: false };
+  const selecao = sessao.selecao;
   const { destinos, grupoSheet, destino } = destinoEGrupo(modeloId, () => atualizarBotao());
   let dados = null;
   let ultimo = '';
-  let importando = false;
   let consultando = false;
   const lista = el('div', { className: 'flow-inbox' });
   const estadoBox = el('span', { className: 'suave pequeno-texto', textContent: 'Verificando sessão…' });
-  const nota = el('textarea', { className: 'campo', rows: 2, placeholder: 'Prompt ou nota das imagens (opcional)' });
+  const nota = el('textarea', { className: 'campo', rows: 2, placeholder: 'Prompt ou nota das imagens (opcional)', value: sessao.nota });
   nota.dataset.livre = '1';
+  nota.oninput = () => { sessao.nota = nota.value; };
   const abrir = botao('Abrir Google Flow', 'azul', () => abrirFlowPrivado(dados), { disabled: true, icone: 'gerar' });
   const arquivoReferencia = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', multiple: true, hidden: true });
   const enviarReferencia = botao('Preparar referências', 'neutro', () => arquivoReferencia.click(), { disabled: true, icone: 'enviar' });
@@ -3183,9 +3185,9 @@ function paginaFlow(modos, modeloId) {
     finally { arquivoReferencia.value = ''; enviarReferencia.disabled = !dados?.referencias; }
   };
   const importar = botao('Enviar para Revisar', 'azul', async () => {
-    if (importando || !modeloId || !selecao.size || !destinos.length) return;
+    if (sessao.importando || !modeloId || !selecao.size || !destinos.length) return;
     if (selecao.size > 30) return avisarErro('Escolha até 30 imagens por vez.');
-    importando = true;
+    sessao.importando = true;
     atualizarBotao();
     try {
       const grupo = destinos.includes('sheets') ? await grupoSheet.resolver() : null;
@@ -3202,12 +3204,12 @@ function paginaFlow(modos, modeloId) {
       avisar(mensagem.textContent);
       await atualizar(true);
     } catch (e) { mensagem.textContent = e.message; avisarErro(e.message); }
-    finally { importando = false; atualizarBotao(); }
+    finally { sessao.importando = false; atualizarBotao(); }
   }, { disabled: true, icone: 'check' });
   const mensagem = el('div', { className: 'suave pequeno-texto' });
   function atualizarBotao() {
-    importar.disabled = importando || !modeloId || !selecao.size || !destinos.length;
-    importar.lastChild.textContent = importando ? 'Importando…' : selecao.size ? `Enviar ${selecao.size} para Revisar` : 'Enviar para Revisar';
+    importar.disabled = sessao.importando || !modeloId || !selecao.size || !destinos.length;
+    importar.lastChild.textContent = sessao.importando ? 'Importando…' : selecao.size ? `Enviar ${selecao.size} para Revisar` : 'Enviar para Revisar';
   }
   function desenharDownloads() {
     const arquivos = dados?.arquivos ?? [];
