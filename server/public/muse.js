@@ -245,6 +245,25 @@
       el('span', { className: 'suave pequeno-texto', textContent: 'No Muse do celular, peça para criar seu endereço @muse.ai e verifique o e-mail do qual você enviará as instruções. Depois cole o endereço do agente aqui.' }));
   }
 
+  function respostasDaConta(conta) {
+    const corpo = el('div', { className: 'pilha gap-2', role: 'status', textContent: 'Consultando respostas…' });
+    async function atualizar() {
+      try {
+        const d = await ler('/api/muse/respostas?contaId=' + encodeURIComponent(conta.id));
+        if (!corpo.isConnected) return;
+        if (!d.disponivel) corpo.textContent = d.motivo;
+        else if (!d.respostas.length) corpo.textContent = 'Nenhuma resposta recebida desta conta MUSE no Gmail.';
+        else trocarFilhos(corpo, ...d.respostas.map(r => el('article', { className: 'cartao pilha gap-2' },
+          el('strong', { textContent: r.assunto }), el('span', { className: 'suave pequeno-texto', textContent: r.data ? new Date(r.data).toLocaleString('pt-BR') : '' }),
+          el('div', { style: 'white-space:pre-wrap;overflow-wrap:anywhere', textContent: r.texto }))));
+      } catch (e) { corpo.textContent = e.message; }
+      if (corpo.isConnected) setTimeout(atualizar, 60000);
+    }
+    setTimeout(atualizar, 0);
+    return el('section', { className: 'cartao pilha gap-3' },
+      el('h2', { className: 'm-0', textContent: 'Respostas do MUSE · @' + conta.usuario }), corpo);
+  }
+
   function painelDaConta(conta) {
     const r = rascunho(conta);
     const instrucoes = el('textarea', { className: 'campo', rows: 7, value: r.texto, placeholder: 'Escreva o que quer pedir ao Muse...', maxLength: 20000 });
@@ -289,7 +308,7 @@
         el('label', { className: 'pilha gap-1' }, el('span', { className: 'suave pequeno-texto', textContent: 'Destino' }), destino), agendar),
       instrucoes, el('div', { className: 'linha-form' }, enviar, botao('Abrir chat oficial', 'neutro', (ev) => comBotao(ev.currentTarget, () => abrirChat(conta)))),
       el('span', { className: 'suave pequeno-texto', textContent: conta.museEmail ? 'O remetente universal envia o pedido ao endereço desta conta. Confira respostas e aprovações no Muse do celular.' : 'A sessão protegida impede o login caso a Meta tente acessar o Instagram. O Muse Mail funciona sem esse redirecionamento.' }));
-    return el('div', { className: 'pilha gap-3' }, painelMidias(conta, r), el('div', { className: 'duas-colunas' }, chat, relatorio));
+    return el('div', { className: 'pilha gap-3' }, painelMidias(conta, r), respostasDaConta(conta), el('div', { className: 'duas-colunas' }, chat, relatorio));
   }
 
   function painelMidias(conta, r) {

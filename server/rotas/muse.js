@@ -1,7 +1,8 @@
 const { lerCorpo } = require('../http');
 
-function rotasMuse({ muse, metricas, museMail }) {
+function rotasMuse({ muse, metricas, museMail, respostasMuse }) {
   return {
+    'GET /api/muse/respostas': ({ params }) => respostasMuse.consultar(params.get('contaId')),
     'GET /api/muse/remetente': () => museMail.status(),
     'POST /api/muse/remetente': async ({ req }) => museMail.configurar(await lerCorpo(req)),
     'POST /api/muse/remetente/outlook/iniciar': async ({ req }) => museMail.iniciarOutlook(await lerCorpo(req)),

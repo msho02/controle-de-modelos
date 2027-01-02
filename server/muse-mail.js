@@ -200,7 +200,7 @@ function criarMuseMail({ arquivo, muse, carrosseis, transporte = transporteSmtp,
     } finally { enviando.delete(conta.id); }
   }
 
-  return { status, configurar, iniciarOutlook, consultarOutlook, enviar };
+  return { status, configurar, iniciarOutlook, consultarOutlook, enviar, credencial: () => config };
 }
 
 module.exports = { criarMuseMail };
