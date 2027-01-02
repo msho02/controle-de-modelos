@@ -2,6 +2,7 @@
 (() => {
   let contas = null;
   let remetente = null;
+  let fluxoOutlook = null;
   let carregando = null;
   let falha = '';
   const rascunhos = new Map();
@@ -52,35 +53,108 @@
 
   async function enviarPedido(conta, texto, arquivos = []) {
     if (!conta.museEmail) return abrirChat(conta, texto);
-    if (!remetente?.conectado) throw new Error('Conecte o Gmail universal em Contas do Muse.');
+    if (!remetente?.conectado) throw new Error('Conecte o remetente universal em Contas do Muse.');
     const nomeModelo = modelo(conta.modeloId)?.nome || '';
     if (!confirm(`Enviar para @${conta.usuario} · ${nomeModelo} (${conta.museEmail})?\n${arquivos.length} mídia(s) selecionada(s).`)) return null;
     const resposta = await postar('/api/muse/enviar', {
       contaId: conta.id, modeloId: conta.modeloId, usuario: conta.usuario, museEmail: conta.museEmail,
       texto, fuso: zona(), itens: arquivos.map(i => ({ taskId: i.c.taskId, nome: i.nome })),
     });
-    avisar(`E-mail aceito pelo Gmail para @${resposta.usuario}. Aguarde a confirmação do MUSE.`);
+    avisar(`E-mail enviado para @${resposta.usuario}. Aguarde a confirmação do MUSE.`);
     return resposta;
   }
 
+  async function acompanharOutlook(fluxo, render) {
+    if (fluxoOutlook !== fluxo) return;
+    try {
+      const resposta = await postar('/api/muse/remetente/outlook/consultar', { id: fluxo.id });
+      if (fluxoOutlook !== fluxo) return;
+      if (resposta.pendente) {
+        setTimeout(() => acompanharOutlook(fluxo, render), resposta.intervalo * 1000);
+        return;
+      }
+      remetente = resposta;
+      fluxoOutlook = null;
+      desenhar();
+      avisar('Outlook conectado como remetente universal.');
+    } catch (e) {
+      if (fluxoOutlook !== fluxo) return;
+      fluxoOutlook = null;
+      desenhar();
+      avisarErro(e.message);
+    }
+  }
+
   function cadastroRemetente(render) {
-    const email = el('input', { type: 'email', className: 'campo', placeholder: 'seuemail@gmail.com', value: remetente?.email || '', autocomplete: 'email' });
-    const senha = el('input', { type: 'password', className: 'campo', placeholder: 'Senha de app de 16 caracteres', autocomplete: 'new-password' });
-    email.dataset.livre = '1';
-    senha.dataset.livre = '1';
-    const salvar = botao('Conectar Gmail', 'azul pequeno', ev => comBotao(ev.currentTarget, async () => {
-      remetente = await postar('/api/muse/remetente', { email: email.value, senha: senha.value });
+    const provedor = el('select', { className: 'campo' }, ...[
+      ['gmail', 'Gmail'], ['outlook', 'Outlook / Hotmail'], ['outlook365', 'Microsoft 365 (trabalho)'],
+      ['yahoo', 'Yahoo Mail'], ['icloud', 'iCloud Mail'], ['smtp', 'Outro e-mail (SMTP)'],
+    ].map(([value, textContent]) => el('option', { value, textContent })));
+    provedor.value = fluxoOutlook ? fluxoOutlook.provedor : remetente?.provedor || 'gmail';
+    const email = el('input', { type: 'email', className: 'campo', placeholder: 'seu@email.com', value: fluxoOutlook?.email || remetente?.email || '', autocomplete: 'email' });
+    const senha = el('input', { type: 'password', className: 'campo', placeholder: 'Senha de app ou SMTP', autocomplete: 'new-password' });
+    const ver = botao('Mostrar senha', 'pequeno neutro', () => {
+      const mostrar = senha.type === 'password';
+      senha.type = mostrar ? 'text' : 'password';
+      ver.lastChild.textContent = mostrar ? 'Ocultar senha' : 'Mostrar senha';
+      ver.setAttribute('aria-pressed', String(mostrar));
+    });
+    ver.setAttribute('aria-pressed', 'false');
+    const host = el('input', { className: 'campo', placeholder: 'smtp.seudominio.com', value: remetente?.host || '' });
+    const porta = el('select', { className: 'campo' }, ...[465, 587, 2525].map(n => el('option', { value: String(n), textContent: String(n) + (n === 465 ? ' · TLS' : ' · STARTTLS') })));
+    porta.value = String(remetente?.porta || 587);
+    const usuarioSmtp = el('input', { className: 'campo', placeholder: 'Opcional (padrão: e-mail)', value: remetente?.usuarioSmtp || '' });
+    const clientId = el('input', { className: 'campo', placeholder: 'ID do aplicativo (cliente)', value: fluxoOutlook?.clientId || remetente?.clientId || '' });
+    const senhaLinha = el('div', { className: 'linha-form' }, el('label', { className: 'pilha gap-1' }, 'Senha', senha), ver);
+    const smtpLinha = el('div', { className: 'linha-form' }, el('label', { className: 'pilha gap-1' }, 'Servidor SMTP', host),
+      el('label', { className: 'pilha gap-1' }, 'Porta', porta), el('label', { className: 'pilha gap-1' }, 'Usuário SMTP', usuarioSmtp));
+    const outlookLinha = el('div', { className: 'pilha gap-2' },
+      el('label', { className: 'pilha gap-1' }, 'ID do aplicativo Microsoft Entra', clientId),
+      el('span', { className: 'suave pequeno-texto', textContent: 'Registre um aplicativo compatível com contas pessoais e organizacionais, habilite fluxos de cliente público e adicione a permissão delegada SMTP.Send em Office 365 Exchange Online.' }),
+      el('a', { href: 'https://entra.microsoft.com/#view/Microsoft_AAD_RegisteredApps/ApplicationsListBlade', target: '_blank', rel: 'noopener noreferrer', textContent: 'Abrir registros de aplicativos Microsoft Entra' }));
+    const ajuda = el('span', { className: 'suave pequeno-texto' });
+    const google = el('a', { href: 'https://myaccount.google.com/apppasswords', target: '_blank', rel: 'noopener noreferrer', textContent: 'Gerar senha de app no Google' });
+    const salvar = botao('Conectar e-mail', 'azul pequeno', ev => comBotao(ev.currentTarget, async () => {
+      if (['outlook', 'outlook365'].includes(provedor.value)) {
+        const d = await postar('/api/muse/remetente/outlook/iniciar', { email: email.value, clientId: clientId.value.trim(), provedor: provedor.value });
+        const fluxo = { ...d, email: email.value, clientId: clientId.value.trim(), provedor: provedor.value };
+        fluxoOutlook = fluxo;
+        render();
+        setTimeout(() => acompanharOutlook(fluxo, render), d.intervalo * 1000);
+        return;
+      }
+      remetente = await postar('/api/muse/remetente', { provedor: provedor.value, email: email.value, senha: senha.value,
+        host: host.value, porta: Number(porta.value), usuarioSmtp: usuarioSmtp.value });
+      fluxoOutlook = null;
       senha.value = '';
       render();
-      avisar('Gmail universal conectado.');
+      avisar('Remetente universal conectado.');
     }));
-    return el('details', { className: 'bloco-inspetor', open: !remetente?.conectado },
-      el('summary', { className: 'rotulo clicavel', textContent: remetente?.conectado ? 'Remetente universal · ' + remetente.email : 'Conectar remetente universal (Gmail)' }),
+    function atualizarCampos() {
+      const microsoft = ['outlook', 'outlook365'].includes(provedor.value);
+      senhaLinha.style.display = microsoft ? 'none' : '';
+      smtpLinha.style.display = provedor.value !== 'smtp' ? 'none' : '';
+      outlookLinha.style.display = !microsoft ? 'none' : '';
+      google.style.display = provedor.value !== 'gmail' ? 'none' : '';
+      ajuda.textContent = microsoft ? 'Entre pela Microsoft usando o código. O login fica autorizado na VPS.'
+        : provedor.value === 'gmail' ? 'Use a senha de app de 16 caracteres. Requer verificação em duas etapas.'
+        : 'Use a credencial SMTP ou a senha de app fornecida pelo provedor.';
+      salvar.lastChild.textContent = microsoft ? 'Conectar com Microsoft' : 'Conectar e-mail';
+    }
+    provedor.onchange = () => { senha.value = ''; senha.type = 'password'; ver.lastChild.textContent = 'Mostrar senha'; ver.setAttribute('aria-pressed', 'false'); atualizarCampos(); };
+    atualizarCampos();
+    const autorizacao = fluxoOutlook ? el('div', { className: 'cartao pilha gap-2' },
+      el('strong', { textContent: 'Aguardando autorização Microsoft · ' + fluxoOutlook.email }),
+      el('span', { textContent: 'Código: ' + fluxoOutlook.codigo }),
+      el('a', { href: 'https://microsoft.com/devicelogin', target: '_blank', rel: 'noopener noreferrer', textContent: 'Entrar na Microsoft e informar o código' }),
+      el('span', { className: 'suave pequeno-texto', textContent: 'A conexão é conferida automaticamente após o login.' })) : null;
+    return el('details', { className: 'bloco-inspetor', open: !remetente?.conectado || !!fluxoOutlook },
+      el('summary', { className: 'rotulo clicavel', textContent: remetente?.conectado ? 'Remetente universal · ' + remetente.email : 'Conectar remetente universal' }),
       el('div', { className: 'pilha gap-2 mt-2' },
-        el('span', { className: 'suave pequeno-texto', textContent: 'Use um Gmail dedicado. Verifique esse mesmo remetente no Muse Mail de cada conta. O endereço @muse.ai de cada conta continua exclusivo.' }),
-        el('div', { className: 'linha-form' }, el('label', { className: 'pilha gap-1' }, 'Gmail', email),
-          el('label', { className: 'pilha gap-1' }, 'Senha de app', senha), salvar),
-        el('a', { href: 'https://myaccount.google.com/apppasswords', target: '_blank', rel: 'noopener noreferrer', textContent: 'Gerar senha de app no Google (requer verificação em duas etapas)' })));
+        el('span', { className: 'suave pequeno-texto', textContent: 'Verifique o mesmo remetente no Muse Mail de cada conta. O endereço @muse.ai de cada conta continua exclusivo.' }),
+        el('div', { className: 'linha-form' }, el('label', { className: 'pilha gap-1' }, 'Provedor', provedor),
+          el('label', { className: 'pilha gap-1' }, 'E-mail', email)),
+        senhaLinha, smtpLinha, outlookLinha, ajuda, google, salvar, autorizacao));
   }
 
   function carregar(render) {
@@ -206,7 +280,7 @@
       el('div', { className: 'linha-form' }, el('h2', { className: 'm-0', textContent: 'Relatório diário' }), el('span', { className: 'cresce' }), el('span', { className: 'etiqueta', textContent: '21h · todos os dias' })),
       el('span', { className: 'suave pequeno-texto', textContent: `Fuso: ${zona()}. Desempenho por conta e publicação, comparação com 7 dias, retenção, alertas e plano para amanhã.` }),
       el('div', { className: 'linha-form gap-2' }, configurarRelatorio, botao('Ver pedido', 'pequeno neutro', () => definirTexto(instrucaoRelatorio(conta.usuario, true, zona(), Boolean(conta.museEmail))))),
-      el('span', { className: 'suave pequeno-texto', textContent: conta.museEmail ? 'Após enviar pelo Gmail verificado, confira a tarefa recorrente em Próximos (Upcoming) no Muse do celular. Peça a entrega do relatório por e-mail.' : 'Cole o pedido no Muse e confirme a tarefa recorrente em Próximos (Upcoming).' }));
+      el('span', { className: 'suave pequeno-texto', textContent: conta.museEmail ? 'Após enviar pelo remetente verificado, confira a tarefa recorrente em Próximos (Upcoming) no Muse do celular. Peça a entrega do relatório por e-mail.' : 'Cole o pedido no Muse e confirme a tarefa recorrente em Próximos (Upcoming).' }));
     const chat = el('section', { className: 'cartao pilha gap-3' },
       el('h2', { className: 'm-0', textContent: `Pedidos ao Muse · @${conta.usuario}` }), atalhos,
       el('div', { className: 'linha-form gap-2 alinha-base quebra' },
@@ -214,7 +288,7 @@
         el('label', { className: 'pilha gap-1' }, el('span', { className: 'suave pequeno-texto', textContent: 'Hora' }), hora),
         el('label', { className: 'pilha gap-1' }, el('span', { className: 'suave pequeno-texto', textContent: 'Destino' }), destino), agendar),
       instrucoes, el('div', { className: 'linha-form' }, enviar, botao('Abrir chat oficial', 'neutro', (ev) => comBotao(ev.currentTarget, () => abrirChat(conta)))),
-      el('span', { className: 'suave pequeno-texto', textContent: conta.museEmail ? 'O Gmail universal envia o pedido ao endereço desta conta. Confira respostas e aprovações no Muse do celular.' : 'A sessão protegida impede o login caso a Meta tente acessar o Instagram. O Muse Mail funciona sem esse redirecionamento.' }));
+      el('span', { className: 'suave pequeno-texto', textContent: conta.museEmail ? 'O remetente universal envia o pedido ao endereço desta conta. Confira respostas e aprovações no Muse do celular.' : 'A sessão protegida impede o login caso a Meta tente acessar o Instagram. O Muse Mail funciona sem esse redirecionamento.' }));
     return el('div', { className: 'pilha gap-3' }, painelMidias(conta, r), el('div', { className: 'duas-colunas' }, chat, relatorio));
   }
 
@@ -257,7 +331,7 @@
         mostrar('Enviando pedido e anexos…');
         const resposta = await enviarPedido(conta, texto, arquivos);
         if (!resposta) { mostrar('Envio cancelado.'); return; }
-        mostrar(`Gmail aceitou o envio para @${resposta.usuario} (${resposta.destinatario}) · ${resposta.quantidade} mídia(s). Aguarde confirmação do MUSE.`);
+        mostrar(`Provedor aceitou o envio para @${resposta.usuario} (${resposta.destinatario}) · ${resposta.quantidade} mídia(s). Aguarde confirmação do MUSE.`);
         r.marcados.clear();
         r.preparado = null;
         desenharGrade();
@@ -315,7 +389,7 @@
       el('label', { className: 'pilha gap-1' }, 'Instruções de postagem', pedido), enviar, retorno,
       !conta.museEmail ? el('span', { className: 'suave', textContent: 'Cadastre o Muse Mail exclusivo desta conta.' }) : null,
       !itens.length ? el('div', { className: 'suave pequeno-texto', textContent: 'Nenhuma mídia local desta modelo disponível.' }) : null,
-      !remetente?.conectado ? el('span', { className: 'suave pequeno-texto', textContent: 'Conecte o Gmail universal no cadastro de contas acima.' }) : null);
+      !remetente?.conectado ? el('span', { className: 'suave pequeno-texto', textContent: 'Conecte o remetente universal no cadastro de contas acima.' }) : null);
   }
 
   Object.assign(window, { paginaMuse, pedidoRelatorioMuse: (conta, recorrente = true) => instrucaoRelatorio(conta.usuario, recorrente, zona(), Boolean(conta.museEmail)) });

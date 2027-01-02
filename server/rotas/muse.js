@@ -4,6 +4,8 @@ function rotasMuse({ muse, metricas, museMail }) {
   return {
     'GET /api/muse/remetente': () => museMail.status(),
     'POST /api/muse/remetente': async ({ req }) => museMail.configurar(await lerCorpo(req)),
+    'POST /api/muse/remetente/outlook/iniciar': async ({ req }) => museMail.iniciarOutlook(await lerCorpo(req)),
+    'POST /api/muse/remetente/outlook/consultar': async ({ req }) => museMail.consultarOutlook(await lerCorpo(req)),
     'POST /api/muse/enviar': async ({ req }) => museMail.enviar(await lerCorpo(req)),
     'GET /api/muse/metricas': ({ params }) => metricas.obter(params.get('contaId')),
     'POST /api/muse/metricas/importar': async ({ req }) => {
