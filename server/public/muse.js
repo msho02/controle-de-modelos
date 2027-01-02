@@ -1,6 +1,7 @@
 // Painel do Muse. O chat, as permissões, o upload e as tarefas recorrentes pertencem ao site oficial.
 (() => {
   let contas = null;
+  let remetente = null;
   let carregando = null;
   let falha = '';
   const rascunhos = new Map();
@@ -49,26 +50,43 @@
     catch { throw new Error('Não consegui copiar. Selecione o texto do pedido e copie manualmente.'); }
   }
 
-  async function enviarPedido(conta, texto) {
+  async function enviarPedido(conta, texto, arquivos = []) {
     if (!conta.museEmail) return abrirChat(conta, texto);
-    if (!window.controleMuse) {
-      await copiarTextoMuse(texto);
-      const corpo = texto.length < 1500 ? texto : 'Cole aqui o pedido copiado do Controle de Modelos.';
-      const link = document.createElement('a');
-      link.href = 'mailto:' + encodeURIComponent(conta.museEmail) + '?subject=' + encodeURIComponent('Pedido ao Muse · @' + conta.usuario) + '&body=' + encodeURIComponent(corpo);
-      link.click();
-      avisar('Pedido copiado. Envie pelo seu e-mail verificado no Muse.');
-      return;
-    }
-    const resposta = await window.controleMuse.email(conta.id, texto);
-    if (resposta.erro) throw new Error(resposta.erro);
-    avisar('Rascunho preparado. Revise o destinatário, anexe as mídias escolhidas e envie pelo seu e-mail verificado no Muse.');
+    if (!remetente?.conectado) throw new Error('Conecte o Gmail universal em Contas do Muse.');
+    const nomeModelo = modelo(conta.modeloId)?.nome || '';
+    if (!confirm(`Enviar para @${conta.usuario} · ${nomeModelo} (${conta.museEmail})?\n${arquivos.length} mídia(s) selecionada(s).`)) return null;
+    const resposta = await postar('/api/muse/enviar', {
+      contaId: conta.id, modeloId: conta.modeloId, usuario: conta.usuario, museEmail: conta.museEmail,
+      texto, fuso: zona(), itens: arquivos.map(i => ({ taskId: i.c.taskId, nome: i.nome })),
+    });
+    avisar(`E-mail aceito pelo Gmail para @${resposta.usuario}. Aguarde a confirmação do MUSE.`);
+    return resposta;
+  }
+
+  function cadastroRemetente(render) {
+    const email = el('input', { type: 'email', className: 'campo', placeholder: 'seuemail@gmail.com', value: remetente?.email || '', autocomplete: 'email' });
+    const senha = el('input', { type: 'password', className: 'campo', placeholder: 'Senha de app de 16 caracteres', autocomplete: 'new-password' });
+    email.dataset.livre = '1';
+    senha.dataset.livre = '1';
+    const salvar = botao('Conectar Gmail', 'azul pequeno', ev => comBotao(ev.currentTarget, async () => {
+      remetente = await postar('/api/muse/remetente', { email: email.value, senha: senha.value });
+      senha.value = '';
+      render();
+      avisar('Gmail universal conectado.');
+    }));
+    return el('details', { className: 'bloco-inspetor', open: !remetente?.conectado },
+      el('summary', { className: 'rotulo clicavel', textContent: remetente?.conectado ? 'Remetente universal · ' + remetente.email : 'Conectar remetente universal (Gmail)' }),
+      el('div', { className: 'pilha gap-2 mt-2' },
+        el('span', { className: 'suave pequeno-texto', textContent: 'Use um Gmail dedicado. Verifique esse mesmo remetente no Muse Mail de cada conta. O endereço @muse.ai de cada conta continua exclusivo.' }),
+        el('div', { className: 'linha-form' }, el('label', { className: 'pilha gap-1' }, 'Gmail', email),
+          el('label', { className: 'pilha gap-1' }, 'Senha de app', senha), salvar),
+        el('a', { href: 'https://myaccount.google.com/apppasswords', target: '_blank', rel: 'noopener noreferrer', textContent: 'Gerar senha de app no Google (requer verificação em duas etapas)' })));
   }
 
   function carregar(render) {
     if (!carregando) {
       falha = '';
-      carregando = ler('/api/muse/contas').then((dados) => { contas = dados.contas ?? []; })
+      carregando = Promise.all([ler('/api/muse/contas'), ler('/api/muse/remetente')]).then(([dados, mail]) => { contas = dados.contas ?? []; remetente = mail; })
         .catch((e) => { falha = e.message; }).finally(() => { carregando = null; });
     }
     return carregando.then(render);
@@ -102,7 +120,7 @@
             render();
           }))) : null,
         ativo ? cadastroEmail(ativo, render) : null,
-        formulario,
+        formulario, cadastroRemetente(render),
 
         falha ? el('div', { className: 'aviso-erro' }, falha, botao('Tentar novamente', 'pequeno', () => carregar(render))) : null);
       trocarFilhos(raiz, conexao, ativo ? painelDaConta(ativo) : el('div', { className: 'cartao suave', textContent: contas === null && !falha ? 'Carregando contas…' : 'Cadastre a primeira conta para preparar conteúdo e conversar com o Muse.' }));
@@ -157,7 +175,7 @@
     const r = rascunho(conta);
     const instrucoes = el('textarea', { className: 'campo', rows: 7, value: r.texto, placeholder: 'Escreva o que quer pedir ao Muse...', maxLength: 20000 });
     instrucoes.dataset.livre = 'true';
-    const enviar = botao(conta.museEmail ? 'Preparar e-mail ao Muse' : 'Copiar e abrir sessão protegida', 'azul', (ev) => comBotao(ev.currentTarget, () => enviarPedido(conta, instrucoes.value.trim())), { disabled: !r.texto.trim(), icone: 'copiar' });
+    const enviar = botao(conta.museEmail ? 'Enviar ao MUSE' : 'Copiar e abrir sessão protegida', 'azul', (ev) => comBotao(ev.currentTarget, () => enviarPedido(conta, instrucoes.value.trim())), { disabled: !r.texto.trim(), icone: 'copiar' });
     function definirTexto(texto) {
       r.texto = texto;
       instrucoes.value = texto;
@@ -188,7 +206,7 @@
       el('div', { className: 'linha-form' }, el('h2', { className: 'm-0', textContent: 'Relatório diário' }), el('span', { className: 'cresce' }), el('span', { className: 'etiqueta', textContent: '21h · todos os dias' })),
       el('span', { className: 'suave pequeno-texto', textContent: `Fuso: ${zona()}. Desempenho por conta e publicação, comparação com 7 dias, retenção, alertas e plano para amanhã.` }),
       el('div', { className: 'linha-form gap-2' }, configurarRelatorio, botao('Ver pedido', 'pequeno neutro', () => definirTexto(instrucaoRelatorio(conta.usuario, true, zona(), Boolean(conta.museEmail))))),
-      el('span', { className: 'suave pequeno-texto', textContent: conta.museEmail ? 'Envie o pedido pelo e-mail verificado e confira a tarefa recorrente em Próximos (Upcoming) no Muse do celular. Peça a entrega do relatório por e-mail.' : 'Cole o pedido no Muse e confirme a tarefa recorrente em Próximos (Upcoming).' }));
+      el('span', { className: 'suave pequeno-texto', textContent: conta.museEmail ? 'Após enviar pelo Gmail verificado, confira a tarefa recorrente em Próximos (Upcoming) no Muse do celular. Peça a entrega do relatório por e-mail.' : 'Cole o pedido no Muse e confirme a tarefa recorrente em Próximos (Upcoming).' }));
     const chat = el('section', { className: 'cartao pilha gap-3' },
       el('h2', { className: 'm-0', textContent: `Pedidos ao Muse · @${conta.usuario}` }), atalhos,
       el('div', { className: 'linha-form gap-2 alinha-base quebra' },
@@ -196,39 +214,8 @@
         el('label', { className: 'pilha gap-1' }, el('span', { className: 'suave pequeno-texto', textContent: 'Hora' }), hora),
         el('label', { className: 'pilha gap-1' }, el('span', { className: 'suave pequeno-texto', textContent: 'Destino' }), destino), agendar),
       instrucoes, el('div', { className: 'linha-form' }, enviar, botao('Abrir chat oficial', 'neutro', (ev) => comBotao(ev.currentTarget, () => abrirChat(conta)))),
-      el('span', { className: 'suave pequeno-texto', textContent: conta.museEmail ? 'O rascunho abre no seu cliente de e-mail. Respostas por e-mail e aprovações podem ser revisadas no Muse do celular.' : 'A sessão protegida impede o login caso a Meta tente acessar o Instagram. O Muse Mail funciona sem esse redirecionamento.' }));
+      el('span', { className: 'suave pequeno-texto', textContent: conta.museEmail ? 'O Gmail universal envia o pedido ao endereço desta conta. Confira respostas e aprovações no Muse do celular.' : 'A sessão protegida impede o login caso a Meta tente acessar o Instagram. O Muse Mail funciona sem esse redirecionamento.' }));
     return el('div', { className: 'pilha gap-3' }, painelMidias(conta, r), el('div', { className: 'duas-colunas' }, chat, relatorio));
-  }
-
-  async function baixarPedidoMuse(conta, arquivos, instrucoes) {
-    if (!/^[\w.+-]+@muse\.ai$/i.test(conta.museEmail)) throw new Error('Confira o endereço Muse Mail.');
-    const limite = 18 * 1024 ** 2;
-    const partes = [];
-    let bytes = 0;
-    const fronteira = 'muse-' + crypto.randomUUID();
-    const corpo = ['Conta: @' + conta.usuario, 'Fuso: ' + zona(), instrucoes, ...arquivos.map((i, n) => (n + 1) + '. ' + i.nome)].join('\n');
-    function base64(dados) {
-      const linhas = [];
-      for (let i = 0; i < dados.length; i += 57) linhas.push(btoa(String.fromCharCode(...dados.subarray(i, i + 57))));
-      return linhas.join('\r\n');
-    }
-    partes.push('X-Unsent: 1', 'To: ' + conta.museEmail, 'Subject: Pedido de postagem', 'MIME-Version: 1.0',
-      'Content-Type: multipart/mixed; boundary="' + fronteira + '"', '', '--' + fronteira,
-      'Content-Type: text/plain; charset=UTF-8', 'Content-Transfer-Encoding: base64', '', base64(new TextEncoder().encode(corpo)));
-    for (const [n, item] of arquivos.entries()) {
-      const resposta = await fetch(urlDe(item));
-      if (!resposta.ok) throw new Error('Falha ao carregar o anexo ' + (n + 1));
-      const blob = await resposta.blob();
-      bytes += blob.size;
-      if (bytes > limite) throw new Error('Os anexos ultrapassam 18 MB. Divida o pedido em mais de um e-mail.');
-      const nome = (n + 1) + '-' + item.nome.replace(/[^\w.-]/g, '_');
-      partes.push('--' + fronteira, 'Content-Type: ' + (blob.type || 'application/octet-stream'),
-        'Content-Disposition: attachment; filename="' + nome + '"', 'Content-Transfer-Encoding: base64', '', base64(new Uint8Array(await blob.arrayBuffer())));
-    }
-    partes.push('--' + fronteira + '--', '');
-    const link = el('a', { download: 'pedido-muse.eml', href: URL.createObjectURL(new Blob([partes.join('\r\n')], { type: 'message/rfc822' })) });
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(link.href), 60000);
   }
 
   function painelMidias(conta, r) {
@@ -259,27 +246,35 @@
     pedido.dataset.livre = '1';
     pedido.setAttribute('aria-label', 'Instruções de postagem');
     const retorno = el('div', { role: 'status', className: 'suave pequeno-texto', textContent: r.avisoPostagem || '' });
-    const enviar = botao('Preparar e-mail com anexos', 'azul', (ev) => comBotao(ev.currentTarget, async () => {
+    const enviar = botao('Enviar ao MUSE · @' + conta.usuario, 'azul', async () => {
+      if (r.enviando) return;
       const arquivos = [...r.marcados].map(k => porChave.get(k));
       const texto = pedido.value.trim();
       const mostrar = msg => { retorno.textContent = r.avisoPostagem = msg; };
+      r.enviando = true;
+      desenharBarra();
       try {
-        mostrar('Preparando anexos…');
-        await baixarPedidoMuse(conta, arquivos, texto);
-        mostrar('E-mail preparado. Abra o arquivo .eml no seu aplicativo de e-mail e envie pelo endereço verificado. A confirmação vem do MUSE.');
+        mostrar('Enviando pedido e anexos…');
+        const resposta = await enviarPedido(conta, texto, arquivos);
+        if (!resposta) { mostrar('Envio cancelado.'); return; }
+        mostrar(`Gmail aceitou o envio para @${resposta.usuario} (${resposta.destinatario}) · ${resposta.quantidade} mídia(s). Aguarde confirmação do MUSE.`);
+        r.marcados.clear();
+        r.preparado = null;
+        desenharGrade();
       } catch (e) { mostrar(e.message); }
-    }));
+      finally { r.enviando = false; desenharBarra(); }
+    });
     pedido.oninput = () => { r.postagem = pedido.value; desenharBarra(); };
     function desenharBarra() {
       const qtd = r.marcados.size;
       trocarFilhos(listaEscolhida, ...[...r.marcados].map(k => el('li', { textContent: porChave.get(k).nome })));
       listaEscolhida.hidden = !qtd;
-      enviar.disabled = !qtd || !pedido.value.trim() || !conta.museEmail;
+      enviar.disabled = !!r.enviando || !qtd || !pedido.value.trim() || !conta.museEmail || !remetente?.conectado;
       preparar.disabled = !qtd;
       const drag = window.controleMuse && r.preparado && !conta.museEmail ? el('button', { type: 'button', className: 'btn neutro', draggable: true, textContent: `Arraste ${r.preparado.quantidade} anexo(s) para o chat` }) : null;
       if (drag) drag.ondragstart = (ev) => { ev.preventDefault(); window.controleMuse.arrastar(conta.id, r.preparado.token); };
-      trocarFilhos(barra, el('span', { className: 'suave pequeno-texto', textContent: `${qtd}/${MAX_ANEXOS} selecionados` }), preparar,
-        qtd ? botao('Limpar', 'pequeno neutro', () => { r.marcados.clear(); r.preparado = null; desenharGrade(); }) : null,
+      trocarFilhos(barra, el('span', { className: 'suave pequeno-texto', textContent: `${qtd}/${MAX_ANEXOS} selecionados` }), !conta.museEmail ? preparar : null,
+        qtd ? botao('Limpar', 'pequeno neutro', () => { if (r.enviando) return; r.marcados.clear(); r.preparado = null; desenharGrade(); }) : null,
         drag, ...(r.preparado?.arquivos ?? []).map((a) => el('a', { className: 'btn pequeno', href: a.url, download: a.nome, textContent: 'Baixar ' + a.nome })),
         window.controleMuse && r.preparado ? botao('Abrir pasta dos anexos', 'pequeno neutro', (ev) => comBotao(ev.currentTarget, async () => {
           const resposta = await window.controleMuse.pasta(conta.id, r.preparado.token);
@@ -295,6 +290,7 @@
           el('span', { className: 'nome-opcao t-xxs', textContent: i.nome }));
         b.setAttribute('aria-pressed', String(r.marcados.has(chave)));
         b.onclick = () => {
+          if (r.enviando) return;
           if (r.marcados.has(chave)) r.marcados.delete(chave);
           else if (r.marcados.size < MAX_ANEXOS) r.marcados.add(chave);
           else return avisar(`Escolha até ${MAX_ANEXOS} mídias por vez.`);
@@ -313,12 +309,13 @@
     desenharGrade();
     return el('section', { className: 'cartao pilha gap-3' },
       el('h2', { className: 'm-0', textContent: `Mídias · ${modelo(conta.modeloId)?.nome ?? ''}` }),
+      el('strong', { textContent: `Destino: @${conta.usuario} · ${conta.museEmail || 'Muse Mail não cadastrado'}` }),
       el('span', { className: 'suave pequeno-texto', textContent: 'Selecione fotos ou vídeos do acervo desta modelo para anexar ao pedido do Muse.' }),
       filtros, grade, mais, barra, listaEscolhida,
       el('label', { className: 'pilha gap-1' }, 'Instruções de postagem', pedido), enviar, retorno,
-      !conta.museEmail ? el('span', { className: 'suave', textContent: 'Cadastre o Muse Mail desta conta para preparar o e-mail com anexos.' }) : null,
+      !conta.museEmail ? el('span', { className: 'suave', textContent: 'Cadastre o Muse Mail exclusivo desta conta.' }) : null,
       !itens.length ? el('div', { className: 'suave pequeno-texto', textContent: 'Nenhuma mídia local desta modelo disponível.' }) : null,
-      !window.controleMuse ? el('span', { className: 'suave pequeno-texto', textContent: 'O botão Preparar e-mail com anexos reúne as mídias selecionadas e suas instruções em um rascunho.' }) : null);
+      !remetente?.conectado ? el('span', { className: 'suave pequeno-texto', textContent: 'Conecte o Gmail universal no cadastro de contas acima.' }) : null);
   }
 
   Object.assign(window, { paginaMuse, pedidoRelatorioMuse: (conta, recorrente = true) => instrucaoRelatorio(conta.usuario, recorrente, zona(), Boolean(conta.museEmail)) });

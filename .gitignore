@@ -16,3 +16,6 @@ nuvem/.wrangler/
 .tmp/
 nuvem/wrangler.toml
 testes-fotos/
+
+# Remetente Muse Mail (segredo local, fora da biblioteca exportada).
+*.muse-remetente.json

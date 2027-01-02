@@ -31,6 +31,7 @@ function criarMuse({ arquivo, biblioteca, modelos, capturas }) {
     if (email === null || email.length > 100 || (email && !/^[a-z0-9][a-z0-9._+-]*@muse\.ai$/.test(email))) {
       throw erro('Informe o endereço oficial @muse.ai do seu agente.');
     }
+    if (email && contas.some(c => c.usuario !== nome && String(c.museEmail || '').toLowerCase() === email)) throw erro('Este endereço Muse Mail já pertence a outra conta.');
     if (existente && modelos.obter(existente.modeloId)) {
       if (existente.modeloId !== modeloId) throw erro('Esta conta já está vinculada a outra modelo.');
       if ((existente.museEmail ?? '') === email) return existente;
@@ -61,7 +62,10 @@ function criarMuse({ arquivo, biblioteca, modelos, capturas }) {
       }
       const { c, a } = achado;
       if (!(ehFoto(a.nome) || ehVideo(a.nome)) || (a.formatos?.length && a.formatos.every((f) => f === 'sheets'))) throw erro('Somente mídias de conteúdo podem ser anexadas.');
-      const caminho = fs.realpathSync(path.join(capturas.pastaDe(c), a.nome));
+      const alvo = path.resolve(capturas.pastaDe(c), a.nome);
+      const caminho = fs.realpathSync(alvo);
+      const esperado = path.resolve(raiz, path.relative(path.resolve(biblioteca), alvo));
+      if (caminho !== esperado) throw erro('Links de arquivos não podem ser anexados ao Muse.');
       const relativo = path.relative(raiz, caminho);
       if (!relativo || relativo.startsWith('..' + path.sep) || relativo === '..' || path.isAbsolute(relativo) || !fs.statSync(caminho).isFile()) {
         throw erro('O arquivo selecionado não está na biblioteca.');
