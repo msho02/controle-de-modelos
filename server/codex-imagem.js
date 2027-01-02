@@ -13,7 +13,7 @@ const INSTRUCOES_IMAGEM = 'After the image tool call, report exactly IMAGE_OK on
 const falha = (mensagem) => erro(mensagem, 502);
 
 function classificarErro(texto) {
-  if (/usage.limit|rate.limit|quota|\b429\b/i.test(texto)) return 'O Codex atingiu o limite de uso. Continue quando o limite liberar.';
+  if (/usage[\s_-]?limit|rate[\s_-]?limit|quota|\b429\b/i.test(texto)) return 'O Codex atingiu o limite de uso. Continue quando o limite liberar.';
   if (/\b401\b|not.logged.in|authentication|unauthorized/i.test(texto)) return 'Entre no Codex com sua conta do ChatGPT e tente novamente.';
   if (/moderation|safety|content.policy/i.test(texto)) return 'O GPT Image bloqueou este quadro na verificação de conteúdo.';
   return null;
@@ -108,7 +108,10 @@ async function abrirCodexImagem({ signal, prazo = 5 * 60_000, aoEvento, somenteI
       return;
     }
     if (!turno || msg.params?.threadId !== turno.threadId) return;
-    if (msg.method === 'item/started' && msg.params.item?.type === 'imageGeneration') avisar('desenhando');
+    if (msg.method === 'item/started' && msg.params.item?.type === 'imageGeneration') {
+      turno.imagemIniciada = true;
+      avisar('desenhando');
+    }
     if (msg.method === 'item/completed') {
       const item = msg.params?.item;
       if (item?.type === 'imageGeneration') {
@@ -177,8 +180,12 @@ async function abrirCodexImagem({ signal, prazo = 5 * 60_000, aoEvento, somenteI
     if (!concluidas.length) {
       const motivoFalha = r.imagens.find((i) => i.failure)?.failure;
       const status = /^IMAGE_(MODERATION_BLOCKED|USAGE_LIMIT)$/.test(r.texto.trim()) ? r.texto : '';
-      const motivo = r.erroImagem || classificarErro([r.erro, JSON.stringify(motivoFalha), status].filter(Boolean).join(' '));
+      const motivo = r.erroImagem || classificarErro([r.erro, JSON.stringify(motivoFalha), status, r.texto].filter(Boolean).join(' '));
       if (motivo) throw falha(motivo);
+      if (!r.imagemIniciada && !r.imagens.length) {
+        throw falha('O Codex encerrou a resposta sem chamar a ferramenta de imagem. O quadro não foi gerado.');
+      }
+      if (motivoFalha) throw falha('A ferramenta de imagem falhou no Codex. O quadro não foi gerado.');
       throw falha('O Codex não devolveu uma foto. Tente gerar este quadro novamente.');
     }
     if (concluidas.length > 1) throw falha('O Codex devolveu mais de uma imagem para este quadro.');
