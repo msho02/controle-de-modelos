@@ -9971,9 +9971,45 @@ function paginaEntregaveis() {
   return pagina;
 }
 
+function paginaImportacaoBiblioteca() {
+  const titulo = el('strong', { textContent: 'Consultando importação…' });
+  const percentual = el('span', { className: 'numeros-fixos' });
+  const barra = el('progress', { max: 100, value: 0, style: 'width:100%;height:12px;accent-color:var(--primario)' });
+  barra.setAttribute('aria-label', 'Progresso do envio da biblioteca');
+  const tamanho = el('div', { className: 'suave pequeno-texto' });
+  const atualizado = el('div', { className: 'suave pequeno-texto' });
+  const caixa = el('div', { className: 'cartao pilha gap-3' },
+    el('div', { className: 'linha-form' }, titulo, el('span', { className: 'cresce' }), percentual),
+    barra, tamanho, atualizado);
+  const nomes = { enviando: 'Enviando biblioteca à VPS', validando: 'Validando ZIP e aguardando filas livres', mesclando: 'Mesclando biblioteca', concluida: 'Importação concluída', erro: 'Importação interrompida', inativa: 'Nenhuma importação em andamento' };
+  const mb = (n) => (n / 1024 ** 2).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' MB';
+  async function consultar() {
+    try {
+      const d = await ler('/api/biblioteca/importacao');
+      if (!caixa.isConnected) return;
+      const total = Number(d.total) || 0;
+      const enviados = Math.min(total, Math.max(0, Number(d.enviados) || 0));
+      const p = total > 0 ? Math.floor(enviados / total * 100) : 0;
+      titulo.textContent = nomes[d.fase] || 'Status indisponível';
+      percentual.textContent = total ? p + '%' : '';
+      barra.hidden = !total;
+      barra.value = p;
+      tamanho.textContent = total ? `${mb(enviados)} de ${mb(total)} · faltam ${mb(total - enviados)} para concluir o envio` : '';
+      atualizado.textContent = d.atualizadoEm ? 'Última atualização: ' + new Date(d.atualizadoEm).toLocaleTimeString('pt-BR') : '';
+      if (d.fase === 'enviando' && Date.now() - Date.parse(d.atualizadoEm) > 60000) atualizado.textContent += ' · atualização atrasada';
+    } catch {
+      titulo.textContent = 'Sem resposta da VPS. Tentando novamente…';
+    } finally {
+      if (caixa.isConnected) setTimeout(consultar, 4000);
+    }
+  }
+  setTimeout(consultar, 0);
+  return caixa;
+}
+
 // As abas de Ajustes: [nome na tela, quem desenha]. A única lista (irPara e desenhar também usam esta).
 const ABAS_AJUSTES = {
-  modelos: ['Modelos', paginaModelos], biblioteca: ['Biblioteca', paginaBiblioteca], sheets: ['Sheets', paginaSheets], entregaveis: ['Entregáveis', paginaEntregaveis],
+  importacao: ['Importação', paginaImportacaoBiblioteca], modelos: ['Modelos', paginaModelos], biblioteca: ['Biblioteca', paginaBiblioteca], sheets: ['Sheets', paginaSheets], entregaveis: ['Entregáveis', paginaEntregaveis],
   controle: ['Controle', ajustesControle],
   metas: ['Rotina', paginaMetas],
   telegram: ['Telegram', ajustesTelegram], kie: ['KIE.ai', ajustesKie], pollo: ['Pollo', ajustesPollo], videos: ['Vídeos e edição', ajustesVideos],
@@ -10004,7 +10040,7 @@ function paginaAjustes() {
       if (v === 'pollo') atualizar(); // o site da Pollo só é pedido a cada 4 s com esta aba aberta
     }));
   return el('div', { className: 'pilha' },
-    fileira('Arquivos', ['biblioteca', 'sheets', 'entregaveis']),
+    fileira('Arquivos', ['biblioteca', 'sheets', 'entregaveis', 'importacao']),
     fileira('Configurar', ['modelos', 'metas', 'controle', 'telegram', 'kie', 'pollo', 'videos']),
     abas[estado.abaAjustes][1]());
 }

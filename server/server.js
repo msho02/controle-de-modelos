@@ -270,7 +270,19 @@ async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCod
   const metricasMuse = criarMetricasMuse({ arquivo: path.join(biblioteca, 'muse-metricas.json'), muse });
   const importarBiblioteca = criarImportacaoBiblioteca(biblioteca);
   const rotas = juntarRotas(
-    { 'POST /api/biblioteca/importar-zip': async ({ req }) => importarBiblioteca(req) },
+    {
+      'POST /api/biblioteca/importar-zip': async ({ req }) => importarBiblioteca(req),
+      'GET /api/biblioteca/importacao': async () => {
+        try {
+          const { fase, enviados, total, atualizadoEm } = JSON.parse(await fsp.readFile(biblioteca + '.importacao-status.json', 'utf8'));
+          if (!['enviando', 'validando', 'mesclando', 'concluida', 'erro'].includes(fase)) return { fase: 'inativa' };
+          return { fase, enviados, total, atualizadoEm };
+        } catch (e) {
+          if (e.code === 'ENOENT') return { fase: 'inativa' };
+          throw e;
+        }
+      },
+    },
     rotasVersao,
     rotasMuse({ muse, metricas: metricasMuse }),
     rotasPrevias({ previasEstrelas, botPrevias, nuvem, entrega, capturas, existeModelo }),
