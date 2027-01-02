@@ -156,14 +156,14 @@ async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCod
     grupoExiste,
   });
   await capturas.carregar();
-  const flow = criarFlow({ pasta: process.env.CONTROLE_FLOW_INBOX, referencias: process.env.CONTROLE_FLOW_REFERENCIAS, arquivo: path.join(biblioteca, 'flow-importados.json'),
-    capturas, existeModelo, grupoExiste, formatosValidos: DESTINOS_APP.IDS });
   const camuflagem = criarCamuflagem({ biblioteca, originais, capturas, existeModelo, formatosValidos: DESTINOS_APP.IDS, ffmpeg });
   // RealSnap antes do carrossel: a identidade (o Sheet) que o carrossel usa vem dele.
   // Ideias salvas: cada foto de referência escrita pelo RealSnap, com o prompt (biblioteca/ideias.json).
   const ideias = criarIdeias({ arquivo: path.join(biblioteca, 'ideias.json'), originais, urlDoOriginal, relogio: agora });
   const modelador = criarModeladorImagem({ arquivo: path.join(biblioteca, 'gpt-image-modelador.json') });
   const realsnap = criarRealsnap({ arquivo: path.join(biblioteca, 'realsnap.json'), arquivoLote: path.join(biblioteca, 'realsnap-lote.json'), vagas: vagasCodex, relogio: agora, originais, existeModelo, escritor: escritorRealsnap, gerarImagem: gerarFoto, registrarFoto: capturas.registrarFotoGerada, urlDoOriginal, ideias, modelador, abrirCodexGpt: abrirCodexGptImage });
+  const flow = criarFlow({ pasta: process.env.CONTROLE_FLOW_INBOX, referencias: process.env.CONTROLE_FLOW_REFERENCIAS, arquivo: path.join(biblioteca, 'flow-importados.json'),
+    capturas, originais, sheetDe: realsnap.sheetDe, definirSheet: realsnap.definirSheet, existeModelo, grupoExiste, formatosValidos: DESTINOS_APP.IDS });
   const gptImage = criarGptImage({ capturas, originais, existeModelo, sheetDe: realsnap.sheetDe, vagas: vagasCodex, abrirCodex: abrirCodexGptImage, gerarImagem: gerarFoto,
     relogio: agora, modelador });
   // Cenário fixo (foto de um lugar + Sheet da modelo): usa o mesmo gerador e o mesmo Revisar do RealSnap.

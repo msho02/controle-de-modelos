@@ -1420,6 +1420,13 @@
 .historico-job .gerando-info {padding:18px 6px 6px}
 .historico-job .gerando-info small {font-size:10px}
 @media(prefers-reduced-motion:reduce) {.previa-gerando::after,.gerando-linha span,.geracao-pronta{animation:none}}
+.flow-ref-grade {display:grid;grid-template-columns:repeat(auto-fill,minmax(92px,1fr));gap:8px;max-height:300px;overflow:auto}
+.flow-ref-grade .sheet-opcao {min-width:0;position:relative;aspect-ratio:3/4;padding:0}
+.flow-ref-grade .sheet-opcao img {width:100%;height:100%;object-fit:contain}
+.flow-ref-grade .sheet-opcao[aria-pressed="true"] {outline:2px solid var(--azul);outline-offset:-2px}
+.flow-ref-selecionada {position:relative;padding:3px;border:0;border-radius:6px;background:var(--cartao2);color:var(--texto);cursor:pointer}
+.flow-ref-selecionada img {width:52px;height:64px;object-fit:contain}
+.flow-ref-selecionada svg {position:absolute;top:2px;right:2px;background:var(--cartao);border-radius:4px}
 </style></head>
 <body>
 <header class="barra" id="barra">
@@ -3229,7 +3236,7 @@ function paginaFlow(modos, modeloId) {
   estado.flowPorModelo ??= {};
   const sessao = estado.flowPorModelo[modeloId] ??= { selecao: new Set(), nota: '', importando: false };
   const selecao = sessao.selecao;
-  const { destinos, grupoSheet, destino } = destinoEGrupo(modeloId, () => atualizarBotao());
+  const { destinos, grupoSheet, destino } = destinoEGrupo(modeloId, () => { atualizarBotao(); armar.disabled = !!dados?.recebimento?.ativo || !dados?.instalado || !destinos.length; });
   let dados = null;
   let ultimo = '';
   let consultando = false;
@@ -3239,18 +3246,156 @@ function paginaFlow(modos, modeloId) {
   nota.dataset.livre = '1';
   nota.oninput = () => { sessao.nota = nota.value; };
   const abrir = botao('Abrir Google Flow', 'azul', () => abrirFlowPrivado(dados), { disabled: true, icone: 'gerar' });
+  sessao.refSelecao ??= new Set();
+  sessao.incluirSheet ??= true;
+  sessao.quantidade ??= 1;
+  let iniciouPreparacao = false;
+  let numeroPreparacao = 0;
+  let timerPreparacao;
+  let enviandoReferencia = false;
+  const mensagemRefs = el('span', { className: 'suave pequeno-texto', textContent: 'Carregando referências…', role: 'status' });
+  const pastaRefs = el('div', { className: 'pilha gap-1' });
+  const gradeRefs = el('div', { className: 'flow-ref-grade' });
+  const buscaRefs = el('input', { type: 'search', className: 'campo', placeholder: 'Buscar na biblioteca' });
+  buscaRefs.dataset.livre = '1';
+  let fonteRefs = 'originais';
+  let limiteRefs = 60;
+  const maisRefs = botao('Mostrar mais', 'pequeno', () => { limiteRefs += 60; desenharReferencias(); });
   const arquivoReferencia = el('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp', multiple: true, hidden: true });
-  const enviarReferencia = botao('Preparar referências', 'neutro', () => arquivoReferencia.click(), { disabled: true, icone: 'enviar' });
+  const enviarReferencia = botao('+ Adicionar fotos', 'neutro', () => arquivoReferencia.click(), { disabled: !modeloId, icone: 'enviar' });
+
+  function referenciasDisponiveis() {
+    const originais = estado.originais.filter(o => o.tipo === 'referencia' && /\.(png|jpe?g|webp)$/i.test(o.nome))
+      .map(o => ({ chave: 'o:' + o.id, nome: o.nome, url: o.url, dados: { originalId: o.id } }));
+    const fotos = estado.itens.filter(i => i.c.modeloId === modeloId && arquivoLocalDisponivel(i) && /\.(png|jpe?g|webp)$/i.test(i.nome))
+      .map(i => ({ chave: 'c:' + chaveDe(i), nome: i.nome, url: urlMiniatura(i), dados: { taskId: i.c.taskId, nome: i.nome } }));
+    return { originais, fotos };
+  }
+  function selecionadas() {
+    const fontes = referenciasDisponiveis();
+    return [...fontes.originais, ...fontes.fotos].filter(r => sessao.refSelecao.has(r.chave)).map(r => r.dados);
+  }
+  function copiarTexto(texto, aviso) {
+    navigator.clipboard.writeText(texto).then(() => avisar(aviso)).catch(e => avisarErro(e.message));
+  }
+  async function prepararReferencias() {
+    if (!modeloId || !dados?.referencias || !painel.isConnected) return;
+    const numero = ++numeroPreparacao;
+    mensagemRefs.textContent = 'Preparando Sheet e referências na VPS…';
+    trocarFilhos(pastaRefs);
+    try {
+      const r = await postar('/api/flow/preparar', { modeloId, incluirSheet: sessao.incluirSheet, selecionadas: selecionadas() });
+      if (numero !== numeroPreparacao || !painel.isConnected) return;
+      mensagemRefs.textContent = r.arquivos.length ? `${r.arquivos.length} imagens prontas para enviar ao Flow` : 'Selecione uma referência ou cadastre o Sheet.';
+      trocarFilhos(pastaRefs, r.pasta ? el('div', { className: 'pilha gap-1' },
+        el('span', { className: 'suave pequeno-texto', textContent: 'Arquivos preparados nesta pasta do navegador da VPS' }),
+        el('div', { className: 'linha-form quebra' },
+          botao('Copiar pasta', 'neutro', () => copiarTexto(r.pasta, 'Pasta copiada.'), { icone: 'copiar' }),
+          el('code', { style: 'overflow-wrap:anywhere;font-size:11px', textContent: r.pasta })),
+        el('div', { className: 'linha-form quebra' }, ...r.arquivos.map(f => el('span', { className: 'etiqueta ' + (f.sheet ? 'feito' : ''), textContent: f.sheet ? 'Sheet padrão' : f.nome })))) : null);
+    } catch (e) { if (numero === numeroPreparacao) mensagemRefs.textContent = e.message; }
+  }
+  function agendarPreparacao() {
+    ++numeroPreparacao;
+    clearTimeout(timerPreparacao);
+    timerPreparacao = setTimeout(prepararReferencias, 300);
+  }
+  function desenharReferencias() {
+    const fontes = referenciasDisponiveis();
+    const existentes = new Set([...fontes.originais, ...fontes.fotos].map(r => r.chave));
+    for (const chave of sessao.refSelecao) if (!existentes.has(chave)) sessao.refSelecao.delete(chave);
+    const termo = buscaRefs.value.toLowerCase();
+    const fotos = fontes[fonteRefs].filter(r => r.nome.toLowerCase().includes(termo));
+    trocarFilhos(gradeRefs, ...(fotos.length ? fotos.slice(0, limiteRefs).map(r => {
+      const b = el('button', { type: 'button', className: 'sheet-opcao', title: r.nome },
+        el('img', { src: r.url, alt: '', loading: 'lazy' }),
+        el('span', { className: 'nome-opcao', textContent: r.nome }));
+      b.setAttribute('aria-pressed', String(sessao.refSelecao.has(r.chave)));
+      b.onclick = () => {
+        if (sessao.refSelecao.has(r.chave)) sessao.refSelecao.delete(r.chave);
+        else {
+          if (sessao.refSelecao.size >= 10) return avisarErro('Escolha até 10 referências.');
+          sessao.refSelecao.add(r.chave);
+        }
+        b.setAttribute('aria-pressed', String(sessao.refSelecao.has(r.chave)));
+        atualizarEscolhidas();
+        agendarPreparacao();
+      };
+      return b;
+    }) : [el('p', { className: 'suave pequeno-texto', textContent: 'Nenhuma foto nesta parte da biblioteca.' })]));
+    maisRefs.hidden = fotos.length <= limiteRefs;
+    atualizarEscolhidas();
+  }
+  const escolhidas = el('div', { className: 'linha-form quebra gap-2' });
+  function atualizarEscolhidas() {
+    const fontes = referenciasDisponiveis();
+    const selecionadas = [...fontes.originais, ...fontes.fotos].filter(r => sessao.refSelecao.has(r.chave));
+    usarComoSheet.disabled = selecionadas.length !== 1 || !selecionadas[0]?.dados.originalId;
+    trocarFilhos(escolhidas, el('span', { className: 'suave pequeno-texto', textContent: `${selecionadas.length} selecionadas` }),
+      ...selecionadas.map(r => el('button', { type: 'button', className: 'flow-ref-selecionada', title: 'Remover ' + r.nome,
+        onclick: () => { sessao.refSelecao.delete(r.chave); desenharReferencias(); agendarPreparacao(); } },
+        el('img', { src: r.url, alt: r.nome }), icone('x', 12))));
+  }
+  buscaRefs.oninput = () => { limiteRefs = 60; desenharReferencias(); };
+  const fontesRefs = segmentado([['originais', 'Referências da biblioteca'], ['fotos', 'Fotos desta modelo']], fonteRefs, v => {
+    fonteRefs = v; limiteRefs = 60; desenharReferencias();
+  });
+  const incluirSheet = el('input', { type: 'checkbox', checked: sessao.incluirSheet });
+  incluirSheet.onchange = () => { sessao.incluirSheet = incluirSheet.checked; agendarPreparacao(); };
+  const sheet = controleSheetRealsnap(modeloId, (_sheet, ocupado) => { if (!ocupado) agendarPreparacao(); });
+  const usarComoSheet = botao('Usar referência como Sheet padrão', 'neutro', async (ev) => {
+    const [ref] = selecionadas();
+    if (!ref?.originalId || !confirm('Definir esta referência como Sheet padrão de ' + modelo(modeloId)?.nome + '?')) return;
+    await comBotao(ev.currentTarget, async () => {
+      await postar('/api/flow/sheet-da-referencia', { modeloId, originalId: ref.originalId });
+      sessao.refSelecao.delete('o:' + ref.originalId);
+      sessao.incluirSheet = incluirSheet.checked = true;
+      desenharReferencias();
+      await sheet.carregar(true);
+      avisar('Sheet padrão salvo.');
+    });
+    atualizarEscolhidas();
+  }, { disabled: true });
   arquivoReferencia.onchange = async () => {
     const fotos = [...arquivoReferencia.files];
-    if (!fotos.length) return;
+    if (!fotos.length || enviandoReferencia) return;
+    enviandoReferencia = true;
     enviarReferencia.disabled = true;
+    mensagemRefs.textContent = 'Salvando imagens na biblioteca…';
     try {
-      for (const foto of fotos) await enviarArquivo('/api/flow/referencia?nome=' + encodeURIComponent(foto.name), foto);
-      avisar('Referências disponíveis no navegador Flow em /var/lib/controle-flow-referencias.');
-    } catch (e) { avisarErro(e.message); }
-    finally { arquivoReferencia.value = ''; enviarReferencia.disabled = !dados?.referencias; }
+      for (const foto of fotos) {
+        const o = await enviarArquivo('/api/originais?' + new URLSearchParams({ nome: foto.name, tipo: 'referencia' }), foto);
+        estado.originais = [...estado.originais.filter(x => x.id !== o.id), o];
+        if (sessao.refSelecao.size < 10) sessao.refSelecao.add('o:' + o.id);
+      }
+      fonteRefs = 'originais';
+      [...fontesRefs.children].forEach((b,k) => b.setAttribute('aria-pressed', String(k === 0)));
+      desenharReferencias();
+      agendarPreparacao();
+      avisar('Referências salvas na Biblioteca.');
+    } catch (e) { mensagemRefs.textContent = e.message; avisarErro(e.message); }
+    finally { arquivoReferencia.value = ''; enviarReferencia.disabled = !modeloId; enviandoReferencia = false; }
   };
+  const receberStatus = el('div', { className: 'suave pequeno-texto' });
+  const quantidade = segmentado([1,2,3,4].map(n => [n,'×' + n]), sessao.quantidade, v => { sessao.quantidade = v; });
+  const armar = botao('Receber próximos downloads', 'azul', async (ev) => { await comBotao(ev.currentTarget, async () => {
+    if (!destinos.length) return avisarErro('Escolha o destino primeiro.');
+    const grupo = destinos.includes('sheets') ? await grupoSheet.resolver() : null;
+    await postar('/api/flow/receber/armar', { modeloId, formatos: [...destinos], grupo, quantidade: sessao.quantidade, prompt: nota.value });
+    avisar('Recebimento automático ativado para ' + (modelo(modeloId)?.nome || 'a modelo selecionada') + '.');
+  }); await carregar(); }, { disabled: true });
+  const pararReceber = botao('Parar recebimento', 'neutro', async (ev) => {
+    await comBotao(ev.currentTarget, () => postar('/api/flow/receber/parar', {}));
+    await carregar();
+  }, { disabled: true });
+  const painelRefs = el('section', { className: 'cartao pilha' },
+    el('h2', { textContent: 'Identidade e referências' }), sheet.painel,
+    el('label', { className: 'linha-form gap-2' }, incluirSheet, 'Incluir o Sheet padrão desta modelo'),
+    el('div', { className: 'linha-form quebra' }, fontesRefs, buscaRefs, enviarReferencia, arquivoReferencia),
+    escolhidas, usarComoSheet, gradeRefs, maisRefs, mensagemRefs, pastaRefs,
+    el('div', { className: 'linha-form quebra' },
+      botao('Preparar novamente', 'neutro', prepararReferencias, { icone: 'enviar' }),
+      botao('Copiar prompt', 'neutro', () => copiarTexto(nota.value, 'Prompt copiado.'), { icone: 'copiar' })));
   const importar = botao('Enviar para Revisar', 'azul', async () => {
     if (sessao.importando || !modeloId || !selecao.size || !destinos.length) return;
     if (selecao.size > 30) return avisarErro('Escolha até 30 imagens por vez.');
@@ -3275,7 +3420,7 @@ function paginaFlow(modos, modeloId) {
   }, { disabled: true, icone: 'check' });
   const mensagem = el('div', { className: 'suave pequeno-texto' });
   function atualizarBotao() {
-    importar.disabled = sessao.importando || !modeloId || !selecao.size || !destinos.length;
+    importar.disabled = sessao.importando || !!dados?.recebimento?.ativo || !modeloId || !selecao.size || !destinos.length;
     importar.lastChild.textContent = sessao.importando ? 'Importando…' : selecao.size ? `Enviar ${selecao.size} para Revisar` : 'Enviar para Revisar';
   }
   function desenharDownloads() {
@@ -3303,7 +3448,13 @@ function paginaFlow(modos, modeloId) {
     try {
       dados = await ler('/api/flow');
       abrir.disabled = !dados.browserAtivo;
-      enviarReferencia.disabled = !dados.referencias;
+      enviarReferencia.disabled = !modeloId || enviandoReferencia;
+      const recebido = dados.recebimento;
+      armar.disabled = !dados.instalado || !!recebido?.ativo || !modeloId || !destinos.length;
+      pararReceber.disabled = !recebido?.ativo;
+      receberStatus.textContent = recebido ? `${modelo(recebido.modeloId)?.nome || 'Modelo'} · ${recebido.recebidas}/${recebido.quantidade} · ${recebido.erro || (recebido.ativo ? 'Recebimento ativo' : 'Recebimento encerrado')}` : 'Recebimento automático desligado.';
+      atualizarBotao();
+      if (!iniciouPreparacao && dados.referencias) { iniciouPreparacao = true; agendarPreparacao(); }
       estadoBox.textContent = !dados.instalado ? 'Disponível na VPS instalada.'
         : dados.browserAtivo ? 'Sessão privada disponível · os downloads aparecem automaticamente aqui.' : 'Navegador indisponível.';
       const assinatura = JSON.stringify(dados.arquivos);
@@ -3311,20 +3462,20 @@ function paginaFlow(modos, modeloId) {
     } catch (e) { estadoBox.textContent = e.message; }
     finally { consultando = false; }
   }
-  const painel = el('div', { className: 'pilha' }, modos,
+  const painel = el('div', { className: 'pilha' }, modos, painelRefs,
     el('section', { className: 'cartao pilha' },
       el('div', { className: 'linha-form' }, abrir, botao('Conectar conta', 'neutro', () => irParaAjustes('flow')), estadoBox),
       el('p', { className: 'suave pequeno-texto', textContent: 'No Flow, escolha o Nano Banana disponível na sua conta, gere a imagem e faça o download. Selecione aqui as imagens que pertencem a ' + (modelo(modeloId)?.nome || 'uma modelo') + '.' }),
-      el('div', { className: 'linha-form' }, enviarReferencia, arquivoReferencia,
-        el('span', { className: 'suave pequeno-texto', textContent: 'No Flow, abra Upload media e escolha a pasta /var/lib/controle-flow-referencias.' })),
-      destino, nota, el('div', { className: 'linha-form' }, importar, botao('Atualizar downloads', 'neutro', carregar)),
+      el('p', { className: 'suave pequeno-texto', textContent: 'No navegador Flow, importe as imagens da pasta preparada acima, cole o prompt, gere e baixe os resultados.' }),
+      destino, nota,
+      el('div', { className: 'linha-form quebra' }, quantidade, armar, pararReceber), receberStatus, el('div', { className: 'linha-form' }, importar, botao('Atualizar downloads', 'neutro', carregar)),
       mensagem, lista));
   const poll = async () => {
     if (!painel.isConnected) return;
     await carregar();
     if (painel.isConnected) setTimeout(poll, 3500);
   };
-  setTimeout(poll, 0);
+  setTimeout(() => { desenharReferencias(); sheet.carregar(true); poll(); }, 0);
   return painel;
 }
 
