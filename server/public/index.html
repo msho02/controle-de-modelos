@@ -1246,7 +1246,6 @@
 
 </style>
 <link rel="stylesheet" href="/tema-clean.css?v=2">
-<link rel="stylesheet" href="/muse-metricas.css?v=3">
 <link rel="stylesheet" href="/privacidade.css?v=2">
 </head>
 <body>
@@ -1307,8 +1306,6 @@
 <script src="/carrossel.js?v=2"></script>
 <script src="/gpt-image.js?v=4"></script>
 <script src="/chart.umd.min.js"></script>
-<script src="/muse-metricas.js?v=3"></script>
-<script src="/muse.js?v=11"></script>
 <script src="/triagem.js"></script>
 <script src="/vip.js"></script>
 <script src="/letras-vip.js"></script>
@@ -2994,9 +2991,9 @@ function destinoDoLote(modeloId) {
 const guardarDestinoDoLote = (modeloId) => gravarLocal('destino-lote-' + (modeloId ?? 'todas'), estado.destinoFila);
 
 function paginaGerar() {
-  const entrada = ['realsnap', 'reaproveitar', 'gpt-image', 'muse'].includes(estado.modoGerar) ? estado.modoGerar : 'realsnap';
+  const entrada = ['realsnap', 'reaproveitar', 'gpt-image'].includes(estado.modoGerar) ? estado.modoGerar : 'realsnap';
   estado.modoGerar = entrada;
-  const principal = segmentado([['realsnap', 'RealSnap'], ['reaproveitar', 'Reaproveitar'], ['gpt-image', 'GPT Image'], ['muse', 'Enviar ao MUSE']], entrada, (v) => {
+  const principal = segmentado([['realsnap', 'RealSnap'], ['reaproveitar', 'Reaproveitar'], ['gpt-image', 'GPT Image']], entrada, (v) => {
     if (v === entrada) return;
     estado.modoGerar = v;
     gravarLocal('modoGerar', v);
@@ -3010,7 +3007,6 @@ function paginaGerar() {
     return el('div', { className: 'pilha' }, principal,
       el('div', { className: 'cartao pilha' }, el('h2', { textContent: 'Escolha a modelo' }), el('div', { className: 'chips' }, ...escolhas)));
   }
-  if (entrada === 'muse') return el('div', { className: 'pilha' }, principal, paginaMuse(modeloId));
   if (entrada === 'gpt-image') return paginaGptImage(principal, modeloId);
   if (entrada === 'realsnap') return paginaRealsnap(principal, modeloId);
   return paginaReaproveitar(principal, modeloId);
@@ -6256,7 +6252,7 @@ async function tentarDeNovoPollo(taskId) {
 
 // Site da Pollo: abre a janela do app, procura a parte no histórico e reenvia uma parte que não se sabe se foi enviada.
 async function abrirSitePollo(vaga = null) {
-  if (!window.controleMuse) {
+  if (!window.controleDesktop) {
     try {
       await postar('/api/pollo/site/abrir', vaga ? { vaga } : {});
     } catch {
@@ -10455,10 +10451,10 @@ function posicaoNoCarrossel(item, todos) {
 
 // Aba Insta: abre o Instagram numa janela do app (com o botão ⬇ Baixar), mostra tudo o que chegou e deixa organizar e excluir.
 function paginaInsta() {
-  const partes = [['biblioteca', 'Biblioteca do Insta'], ['metricas', 'Desempenho'], ['muse', 'Muse']];
+  const partes = [['biblioteca', 'Biblioteca do Insta']];
   const salvo = lerLocal('instaParte', 'metricas');
-  const parte = partes.some(([id]) => id === salvo) ? salvo : 'metricas';
-  const paginas = { biblioteca: paginaInstaBiblioteca, metricas: paginaMetricasInsta, muse: paginaMuse };
+  const parte = partes.some(([id]) => id === salvo) ? salvo : 'biblioteca';
+  const paginas = { biblioteca: paginaInstaBiblioteca };
   return el('div', { className: 'pilha gap-3' },
     segmentado(partes, parte, (v) => { gravarLocal('instaParte', v); desenhar(); }), paginas[parte]());
 }
@@ -10790,7 +10786,6 @@ function desenhar() {
       rolagens.set(`${c}#${contagem[c] = (contagem[c] ?? -1) + 1}`, [x.scrollLeft, x.scrollTop]);
     }
   }
-  limparGraficosMetricas();
   trocarFilhos($('conteudo'), pagina.desenhar());
   if (rolagens.size) {
     const contagem = {};

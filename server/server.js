@@ -8,11 +8,6 @@ const DESTINOS_APP = require('./public/destinos');
 const { criarOriginais } = require('./cadastros');
 const { criarLotes } = require('./lotes');
 const { criarModelos } = require('./organizacao');
-const { criarMuse } = require('./muse');
-const { criarMuseMail } = require('./muse-mail');
-const { criarRespostasMuse } = require('./muse-respostas');
-const { criarMetricasMuse } = require('./muse-metricas');
-const { rotasMuse } = require('./rotas/muse');
 const { criarTelegram } = require('./telegram');
 const { criarVideos } = require('./videos');
 const { criarEspelho } = require('./espelho');
@@ -268,10 +263,6 @@ async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCod
   // Muda a cada gravação de captura e a cada POST: as respostas prontas de /api/capturas e /api/semana se refazem depois disso.
   let versaoPosts = 0;
   const versaoDados = () => capturas.versao() + versaoPosts;
-  const muse = criarMuse({ arquivo: path.join(biblioteca, 'muse.json'), biblioteca, modelos, capturas });
-  const museMail = criarMuseMail({ arquivo: path.resolve(biblioteca) + '.muse-remetente.json', muse, carrosseis });
-  const respostasMuse = criarRespostasMuse({ muse, credencial: museMail.credencial });
-  const metricasMuse = criarMetricasMuse({ arquivo: path.join(biblioteca, 'muse-metricas.json'), muse });
   const importarBiblioteca = criarImportacaoBiblioteca(biblioteca);
   const rotas = juntarRotas(
     {
@@ -288,7 +279,6 @@ async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCod
       },
     },
     rotasVersao,
-    rotasMuse({ muse, metricas: metricasMuse, museMail, respostasMuse }),
     rotasPrevias({ previasEstrelas, botPrevias, nuvem, entrega, capturas, existeModelo }),
     rotasLotes({ lotes }),
     rotasBiblioteca({ capturas, itens, videoCurto, miniaturas, originais, espelho, grupos, biblioteca, abrirPasta, mostrarArquivo, relogio: agora, escolherPasta, escolherArquivos, versao: versaoDados }),
@@ -342,7 +332,7 @@ async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCod
   // Escuta o bot de cada modelo no VIP (grupos novos e mensagens no privado) enquanto o app está aberto.
   botVip.iniciar();
   telegram.prepararAbas().catch((e) => console.error('Telegram:', e.message)).finally(() => entrega.cuidar());
-  return { servidor, porta: servidor.address().port, biblioteca, capturas: capturas.mapa, videos, espelho, nuvem, pollo, polloVideo, polloSite, kieImagem, vagasPollo, muse, metricasMuse, fechar };
+  return { servidor, porta: servidor.address().port, biblioteca, capturas: capturas.mapa, videos, espelho, nuvem, pollo, polloVideo, polloSite, kieImagem, vagasPollo, fechar };
 }
 
 if (require.main === module) {
