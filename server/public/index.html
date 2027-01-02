@@ -1082,6 +1082,36 @@
   .cor-texto3 { color:var(--texto3); }
   .minh-80 { min-height:80px; }
   .cresce { flex:1; }
+  #realsnap-lista {
+    display:grid;
+    grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));
+    gap:12px;
+    min-width:0;
+  }
+  #realsnap-lista .rs-foto {
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    gap:8px;
+    padding:12px;
+    min-width:0;
+    overflow-wrap:anywhere;
+  }
+  /* Cada fileira compartilha as alturas de cabeçalho, estado, prompt, avisos e duas linhas de ações. */
+  @supports (grid-template-rows:subgrid) {
+    .rs-foto { grid-row:span 6; grid-template-rows:subgrid; }
+  }
+  .rs-foto .rs-topo { display:grid; grid-template-columns:min(36%,104px) minmax(0,1fr); gap:10px; align-items:start; }
+  .rs-topo .miniatura-sheet { width:100%; height:128px; object-fit:contain; }
+  .rs-foto .linha-form { gap:6px; }
+  .rs-foto .etiqueta, .rs-foto .btn.pequeno { white-space:normal; min-width:0; overflow-wrap:anywhere; }
+  .rs-foto .btn.pequeno { padding:4px 6px; max-width:100%; }
+  .rs-foto textarea.campo { width:100%; min-width:0; min-height:5em; resize:vertical; }
+  .rs-foto .rs-avisos { align-self:start; max-height:10rem; overflow:auto; }
+  .rs-foto .rs-avisos:empty, .rs-foto .rs-extras:empty { display:none; }
+  .rs-foto .rs-principal { grid-row:5; align-items:stretch; }
+  .rs-principal .btn { flex:1 1 0; }
+  .rs-foto .rs-extras { grid-row:6; align-self:end; }
+  .rs-extras .perigo { margin-left:auto; }
   .miniatura-sheet { object-fit:cover;border-radius:var(--r);flex:none;background:var(--superficie2); }
   .larg-72 { width:72px; }
   .alt-72 { height:72px; }
@@ -3360,7 +3390,7 @@ function atualizarListaRealsnap(raiz = document) {
       reg.el = novo;
       reg.assinatura = assinatura;
     }
-    reg.el.style.display = passa(item) ? 'flex' : 'none';
+    reg.el.style.display = passa(item) ? '' : 'none';
     const esperado = anterior ? anterior.nextSibling : lista.firstChild;
     if (reg.el !== esperado) lista.insertBefore(reg.el, esperado);
     anterior = reg.el;
@@ -3401,28 +3431,29 @@ function cartaoRealsnap(item, modeloId) {
     catch { avisar('Não consegui copiar.'); }
   }, { icone: 'copiar', disabled: !comPrompt });
   const semSheet = { disabled: !temSheet, title: temSheet ? '' : 'Solte o Sheet em Criar › RealSnap › Ajustes da modelo' };
-  const acoes = comPrompt ? [copiar] : [];
+  const extras = comPrompt ? [copiar] : [];
+  const acoes = [];
   // Item com foto escolhe o modo na hora (três botões). Ideia e prompt colado seguem com o botão de sempre.
   const comFoto = Boolean(item.referenciaId) && modoItem !== 'character-swap';
   const botoesModo = () => MODOS_GERAR_REALSNAP.map(([modo, rotulo]) => botao(rotulo, `pequeno${modo === 'duas' ? ' azul' : ''}`,
     (ev) => agirRealsnap(ev.currentTarget, item.id, 'gerar', { modo }),
     { disabled: !temSheet, title: temSheet ? dicaCustoRealsnap(modo, [item.resolucao || '1K']) : 'Solte o Sheet em Criar › RealSnap › Ajustes da modelo' }));
-  if (comFoto && comPrompt && item.status === 'pronto') acoes.push(el('span', { className: 'suave pequeno-texto', textContent: 'Escolher o modo:' }), ...botoesModo());
-  else if (comFoto && comPrompt && ['feito', 'bloqueado', 'erro'].includes(item.status)) acoes.push(el('span', { className: 'suave pequeno-texto', textContent: 'Gerar de novo:' }), ...botoesModo());
+  const escolherModo = comFoto && comPrompt && ['pronto', 'feito', 'bloqueado', 'erro'].includes(item.status);
+  if (escolherModo) acoes.push(...botoesModo());
   else if (item.status === 'feito') acoes.push(botao('Gerar de novo', 'pequeno azul', (ev) => agirRealsnap(ev.currentTarget, item.id, 'gerar'), semSheet));
   else if (comPrompt && ['pronto', 'bloqueado', 'erro'].includes(item.status)) acoes.push(botao('Gerar', 'pequeno azul', (ev) => agirRealsnap(ev.currentTarget, item.id, 'gerar'), semSheet));
-  if (modoItem !== 'character-swap' && (item.referenciaId || modoItem === 'ideia' || modoItem === 'lugar') && ['pronto', 'feito', 'bloqueado', 'erro', 'pausado'].includes(item.status)) acoes.push(botao('Escrever de novo', 'pequeno', (ev) => agirRealsnap(ev.currentTarget, item.id, 'reescrever')));
+  if (modoItem !== 'character-swap' && (item.referenciaId || modoItem === 'ideia' || modoItem === 'lugar') && ['pronto', 'feito', 'bloqueado', 'erro', 'pausado'].includes(item.status)) extras.push(botao('Escrever de novo', 'pequeno', (ev) => agirRealsnap(ev.currentTarget, item.id, 'reescrever')));
   if (['fila', 'escrevendo', 'gerando'].includes(item.status)) acoes.push(botao('Pausar', 'pequeno neutro', (ev) => agirRealsnap(ev.currentTarget, item.id, 'pausar')));
   if (item.status === 'pausado') acoes.push(botao('Continuar', 'pequeno azul', (ev) => agirRealsnap(ev.currentTarget, item.id, 'continuar')));
   const tirar = ocupado ? null : botao('', 'pequeno perigo', (ev) => agirRealsnap(ev.currentTarget, item.id, 'tirar'), { icone: 'x', title: 'Tirar do lote' });
   const aviso = [item.erro, item.status === 'bloqueado' ? 'Mude o prompt e toque em Gerar de novo.' : ''].filter(Boolean).join(' ');
   // Botões de gerar desligados por falta do Sheet: o motivo fica visível, e não só no tooltip.
   const faltaSheet = !temSheet && comPrompt && ['pronto', 'feito', 'bloqueado', 'erro'].includes(item.status);
-  return el('div', { className: 'cartao flex gap-3 alinha-topo', id: 'rs-' + item.id },
-    item.refUrl
-      ? el('img', { src: item.refUrl, alt: '', loading: 'lazy', className: MINIATURA_REALSNAP })
-      : el('div', { className: MINIATURA_REALSNAP + ' grade centro-tudo cor-texto2' }, icone('gerar', 26)),
-    el('div', { className: 'pilha cresce minw-0 gap-2' },
+  return el('div', { className: 'cartao rs-foto', id: 'rs-' + item.id },
+    el('div', { className: 'rs-topo' },
+      item.refUrl
+        ? el('img', { src: item.refUrl, alt: '', loading: 'lazy', className: MINIATURA_REALSNAP })
+        : el('div', { className: MINIATURA_REALSNAP + ' grade centro-tudo cor-texto2' }, icone('gerar', 26)),
       el('div', { className: 'linha-form gap-2' },
         el('span', { className: 'suave pequeno-texto', textContent: item.origem ?? '' }),
         // Pronto com foto ainda não tem modo escolhido: a etiqueta diz isso, em vez do modo padrão.
@@ -3430,17 +3461,20 @@ function cartaoRealsnap(item, modeloId) {
         el('span', { className: 'etiqueta', textContent: nomeGeradorRealsnap(item.gerador ?? 'seedream') }),
         item.par ? el('span', { className: 'etiqueta', textContent: 'Comparação' }) : null,
         item.ideiaId ? el('span', { className: 'etiqueta', textContent: 'Ideia salva' }) : null,
-        ...situacaoRealsnap(item)),
+        escolherModo && item.status !== 'pronto' ? el('span', { className: 'suave pequeno-texto', textContent: 'Gerar de novo' }) : null)),
+    el('div', { className: 'linha-form rs-estado' }, ...situacaoRealsnap(item)),
+    texto,
+    el('div', { className: 'pilha gap-2 rs-avisos' },
+      aviso ? el('div', { className: 'aviso-erro', textContent: aviso }) : null,
+      faltaSheet ? el('div', { className: 'suave pequeno-texto', textContent: 'Falta o Sheet' }) : null,
       // A ideia aparece em cinza, acima do prompt que o Codex escreveu.
       item.ideia ? el('div', { className: 'suave pequeno-texto', textContent: item.ideia }) : null,
       // Mesmo lugar: a cor e a pose do dia, em letra pequena (ex.: "Cor: vinho · de frente, peso numa perna…").
       item.variacao ? el('div', { className: 'suave pequeno-texto', textContent: `Cor: ${item.variacao.cor} · ${item.variacao.pose}` }) : null,
-      texto,
       item.resumo ? el('div', { className: 'suave pequeno-texto', textContent: item.resumo }) : null,
-      aviso ? el('div', { className: 'aviso-erro', textContent: aviso }) : null,
-      faltaSheet ? el('div', { className: 'suave pequeno-texto', textContent: 'Falta o Sheet' }) : null,
-      historicoCarrossel(item, false),
-      el('div', { className: 'linha-form' }, ...acoes, el('span', { className: 'cresce' }), tirar)));
+      historicoCarrossel(item, false)),
+    el('div', { className: 'linha-form rs-principal' }, ...acoes),
+    el('div', { className: 'linha-form rs-extras' }, ...extras, tirar));
 }
 
 function paginaRealsnap(modos, modeloId) {
@@ -3975,7 +4009,7 @@ function paginaRealsnap(modos, modeloId) {
     atualizarListaRealsnap();
   });
   filtros.id = 'realsnap-filtros';
-  const lista = el('div', { id: 'realsnap-lista', className: 'pilha gap-3' });
+  const lista = el('div', { id: 'realsnap-lista' });
   lista.dataset.modelo = modeloId ?? '';
 
   // Ajustes da modelo (recolhidos): o Sheet. Abre sozinho quando não há Sheet.
