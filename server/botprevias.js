@@ -166,6 +166,19 @@ function criarBotPrevias(arquivo, { api = API } = {}) {
   // O token só sai daqui para o publicar da nuvem (nunca vai ao publico).
   const token = () => config.token ?? null;
 
+  // O agendador local usa os mesmos métodos e a mesma reserva do worker.
+  async function publicarLocal({ chat, metodo, corpo, reserva }) {
+    const chatId = /^-?\d+$/.test(String(chat)) ? Number(chat) : chat;
+    return comum.comTentativaSemCor(corpo, (campos) => {
+      if (metodo === 'sendPhoto' || metodo === 'sendVideo') {
+        if (!reserva?.chat || !reserva.mensagem) throw erro('Falta a mídia na reserva.');
+        return chamar('copyMessage', { chat_id: chatId, from_chat_id: reserva.chat, message_id: reserva.mensagem, ...campos });
+      }
+      if (!['sendPoll', 'sendPaidMedia'].includes(metodo)) throw erro('Método de postagem inválido.');
+      return chamar(metodo, { chat_id: chatId, ...campos });
+    });
+  }
+
   function publico() {
     return {
       configurado: !!config.token,
@@ -177,7 +190,7 @@ function criarBotPrevias(arquivo, { api = API } = {}) {
     };
   }
 
-  return { definirToken, desligar, procurarCanais, escolherCanal, canalDaModelo, escolherReserva, definirAutomatico, guardarNaReserva, apagarDaReserva, token, publico };
+  return { definirToken, desligar, procurarCanais, escolherCanal, canalDaModelo, escolherReserva, definirAutomatico, guardarNaReserva, apagarDaReserva, publicarLocal, token, publico };
 }
 
 module.exports = { criarBotPrevias };

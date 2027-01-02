@@ -7631,7 +7631,7 @@ function situacaoPrevias(modeloId) {
   if (!b.configurado) return falta('Falta ligar o bot das prévias.');
   if (!b.destinos?.[modeloId]?.oficial) return falta('Falta escolher o canal oficial desta modelo.');
   if (!b.reserva) return falta('Falta o canal de reserva, onde a nuvem guarda as mídias.');
-  const nuvemEmDia = n.saude?.situacao === 'ok'; // a mesma conta da tela da nuvem
+  const nuvemEmDia = n.local ? !n.ligada : n.saude?.situacao === 'ok';
   if (!nuvemEmDia) return falta(!n.ligada ? 'Falta ligar a nuvem.' : n.saude?.situacao === 'problema' ? 'A nuvem não está respondendo: veja a parte Nuvem.' : 'A nuvem está atrasada: publique de novo.');
   if (b.automatico?.[modeloId] !== 'oficial') return falta('Postar sozinho está desligado.');
   return { ok: true, texto: `Saindo sozinhas no canal, ${VAGAS_POR_DIA_PREVIAS} por dia.` };
@@ -8069,13 +8069,13 @@ function ajustesBotPrevias() {
     return sel;
   };
   const escolhaReserva = seletor(b.reserva, 'Escolha o canal de reserva', (id) => postar('/api/previas/bot/reserva', { chatId: id }));
-  const nuvemEmDia = n.saude?.situacao === 'ok'; // a mesma conta da tela da nuvem
+  const nuvemEmDia = n.local ? !n.ligada : n.saude?.situacao === 'ok';
   const item = (ok, texto) => el('li', { className: 'linha-form gap-2 sem-quebra' }, icone(ok ? 'check' : 'quadrado', 16, 2), texto);
   const lista = el('ul', { className: 'suave sem-marcador p-0 linha-2' },
     item(true, 'Bot de prévias ligado'),
     item(!!b.reserva, 'Canal de reserva escolhido'),
     ...estado.modelos.map((m) => item(!!b.destinos?.[m.id]?.oficial, `Canal oficial de ${m.nome}`)),
-    item(nuvemEmDia, 'Nuvem em dia'),
+    item(nuvemEmDia, n.local ? 'Agendador da VPS' : 'Nuvem em dia'),
     ...estado.modelos.map((m) => item(b.automatico?.[m.id] === 'oficial', `Postar sozinho de ${m.nome}`)));
   // Uma linha por modelo: canais, Postar sozinho e a situação dela.
   const linhasModelos = estado.modelos.map((m) => {
@@ -8090,7 +8090,8 @@ function ajustesBotPrevias() {
         desenhar();
       } catch (e) { avisarErro(e.message); desenhar(); }
     });
-    const situacaoAuto = !n.ligada ? 'Precisa da nuvem ligada (na parte Nuvem desta página).'
+    const situacaoAuto = n.local && !n.ligada ? (!b.reserva ? 'Escolha o canal de reserva para as fotos e vídeos.' : automatico ? 'A VPS posta no canal oficial, no horário.' : 'Postar sozinho está desligado.')
+      : !n.ligada ? 'Precisa da nuvem ligada (na parte Nuvem desta página).'
       : !nuvemEmDia ? (n.saude?.situacao === 'problema' ? 'A nuvem não está respondendo: veja a parte Nuvem.' : 'Toque em Publicar a nuvem (na parte Nuvem) para isso valer.')
         : !b.reserva ? 'Escolha o canal de reserva para as fotos e vídeos.'
           : automatico ? 'Posta as prévias no canal oficial, no horário.'
@@ -10083,6 +10084,14 @@ async function testarNuvem(silencioso = false) {
 
 function ajustesNuvem(visivel = true) {
   const n = estado.nuvem ?? {};
+  if (n.local) {
+    return el('div', { className: 'cartao' },
+      el('h3', { textContent: 'Agendador da VPS' }),
+      el('p', { className: 'suave', textContent: n.ligada
+        ? 'A nuvem antiga ainda está ligada. Desligue-a antes de usar o agendador local.'
+        : 'Ativo no serviço do Controle. As prévias agendadas saem no Telegram mesmo com o Mac desligado.' }),
+      el('p', { className: 'suave pequeno-texto', textContent: 'Configure o bot de prévias, o canal de reserva e o canal oficial da modelo. Depois ligue Postar sozinho na modelo. A VPS precisa ficar ligada.' }));
+  }
   const t = estado.telegram ?? {};
   const s = n.saude ?? { situacao: n.publicada ? 'desligada' : 'nao-configurada', titulo: 'Carregando…', detalhe: '', acao: null, itens: [] };
   const rodando = !!n.tarefa && !n.tarefa.fim;

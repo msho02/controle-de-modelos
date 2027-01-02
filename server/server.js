@@ -189,6 +189,7 @@ async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCod
   const previasEstrelas = criarPreviasEstrelas({ arquivo: path.join(biblioteca, 'previas-estrelas.json'), existeModelo, midiaDePrevias, botPrevias, escritor: escritorDaSemana, nomeDaModelo: (id) => modelos.obter(id)?.nome ?? id, linkDoBot: (id) => modelos.obter(id)?.linkBot ?? '', relogio: agora, ...(sorteioPrevias ? { sorteio: sorteioPrevias } : {}) });
   const nuvem = criarNuvem({
     arquivo: path.join(biblioteca, 'nuvem.json'),
+    local: process.env.CONTROLE_AGENDADOR_VPS === '1',
     telegram,
     // Os tokens vão só ao publicar da nuvem (segredos do worker); a nuvem não lê os arquivos dos bots.
     tokenControle: () => telegram.token(),
@@ -296,12 +297,22 @@ async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCod
   servidor.on('request', criarDespacho({ rotas, espelho, nuvem, biblioteca, aoTerminarPost: () => { versaoPosts++; } }));
 
   // Para tudo o que roda sozinho e espera o que for assíncrono terminar. Pode ser chamado mais de uma vez.
+  let relogioPreviasLocal = null;
+  let postagemLocal = null;
+  function cuidarPreviasLocal() {
+    if (nuvem.ligada() || postagemLocal) return;
+    postagemLocal = previasEstrelas.postarLocal()
+      .catch((e) => console.error('Agendador VPS:', e.message))
+      .finally(() => { postagemLocal = null; });
+  }
   let parando = null;
   const pararTudo = () => (parando ??= (async () => {
     capturas.parar();
     videos.parar();
     polloSite.parar();
     nuvem.parar();
+    clearInterval(relogioPreviasLocal);
+    await postagemLocal;
     telegram.parar();
     carrosseis.fechar();
     await Promise.all([entrega.parar(), espelho.parar(), botVip.parar(), gptImage.parar()]);
@@ -327,6 +338,11 @@ async function iniciar({ raiz, porta = PORTA, agora = () => new Date(), abrirCod
   // Monta as pastas por modelo e começa a escutar o botão ✅ Postado.
   espelho.sincronizar();
   nuvem.iniciar();
+  if (process.env.CONTROLE_AGENDADOR_VPS === '1') {
+    cuidarPreviasLocal();
+    relogioPreviasLocal = setInterval(cuidarPreviasLocal, 60 * 1000);
+    relogioPreviasLocal.unref?.();
+  }
   carrosselFeed.consertarAntigos();
   telegram.escutar();
   // Escuta o bot de cada modelo no VIP (grupos novos e mensagens no privado) enquanto o app está aberto.

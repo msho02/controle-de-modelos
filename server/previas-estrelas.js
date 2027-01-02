@@ -689,7 +689,49 @@ function criarPreviasEstrelas({ arquivo, existeModelo, midiaDePrevias, botPrevia
     return { itens, midias };
   }
 
-  return { obter, adicionar, mudar, tirar, reagendar, configurar, esquecerModelo, paraNuvem, prepararReservas, daNuvem, marcar, montar, aguardar, aprovar, desfazer, recomecar };
+  let postandoLocal = false;
+  async function postarLocal() {
+    if (postandoLocal) return;
+    postandoLocal = true;
+    try {
+      // Um envio interrompido pode ter chegado ao Telegram. Nunca repita automaticamente.
+      for (const d of Object.values(dados.modelos)) {
+        for (const item of d.itens) {
+          if (item.auto?.situacao === 'enviando') {
+            item.auto = { situacao: 'erro', erro: 'Envio interrompido. Confira o canal antes de reagendar.', quando: iso() };
+            gravar();
+          }
+        }
+      }
+      await prepararReservas();
+      const fila = paraNuvem().filter((p) => p.quando <= agoraMs());
+      for (const p of fila) {
+        const item = dados.modelos[p.modeloId]?.itens.find((i) => i.id === p.id);
+        if (!item || item.auto?.situacao === 'erro' || item.envio) continue;
+        if (agoraMs() - p.quando > ATRASO_PREVIA) {
+          await daNuvem({ tipo: 'previa-perdida', cartao: p.id, quando: agoraMs() });
+          continue;
+        }
+        item.auto = { situacao: 'enviando', quando: iso() };
+        gravar();
+        try {
+          const msg = await botPrevias.publicarLocal(p);
+          await daNuvem({ tipo: 'previa-enviada', cartao: p.id, chat: p.chat, mensagem: msg.message_id, quando: agoraMs() });
+          if (p.reserva) await botPrevias.apagarDaReserva(p.reserva);
+        } catch (e) {
+          if (!item.envio) {
+            item.auto = { situacao: 'erro', erro: e.message + ' Confira o canal antes de reagendar.', quando: iso() };
+            gravar();
+          }
+          break;
+        }
+      }
+    } finally {
+      postandoLocal = false;
+    }
+  }
+
+  return { obter, adicionar, mudar, tirar, reagendar, configurar, esquecerModelo, paraNuvem, prepararReservas, daNuvem, postarLocal, marcar, montar, aguardar, aprovar, desfazer, recomecar };
 }
 
 module.exports = { criarPreviasEstrelas, FAIXAS, FAIXA_ENQUETE, VAGA_ENQUETE, LEGENDAS_PADRAO, CTAS_PADRAO, LIMITE_LEGENDA, PRECO_PADRAO, DOLAR_POR_ESTRELA, horaNaVaga, quandoDe };

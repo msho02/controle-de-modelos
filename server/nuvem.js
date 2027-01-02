@@ -83,7 +83,7 @@ function saude(estado, webhook = null, agora = Date.now()) {
   return r('ok', 'Funcionando', 'Com o PC desligado, o ✅ Postado, a lista do dia e as prévias continuam.', 'testar');
 }
 
-function criarNuvem({ arquivo, telegram, tokenControle = () => null, tokenPrevias = () => null, estado, base, pendentes, registrados, aplicar, previas = () => null, buscar = (...a) => fetch(...a), intervalo = 60 * 1000, espera = 1500, publicar = publicador }) {
+function criarNuvem({ arquivo, telegram, local = false, tokenControle = () => null, tokenPrevias = () => null, estado, base, pendentes, registrados, aplicar, previas = () => null, buscar = (...a) => fetch(...a), intervalo = 60 * 1000, espera = 1500, publicar = publicador }) {
   const lerArquivo = () => lerJson(arquivo, {});
   // "Ligada" é só daqui. Versões antigas guardavam isso também no arquivo do Telegram (telegram.webhookAntigo): vale só
   // enquanto este arquivo não diz nada.
@@ -128,6 +128,7 @@ function criarNuvem({ arquivo, telegram, tokenControle = () => null, tokenPrevia
   };
 
   const publicoSemSaude = () => ({
+    local,
     publicada: !!config.url,
     url: config.url ?? null,
     ligada: !!config.ligada,
@@ -277,6 +278,7 @@ function criarNuvem({ arquivo, telegram, tokenControle = () => null, tokenPrevia
 
   // Liga o webhook: daqui em diante o Telegram fala com o worker.
   async function ligar() {
+    if (local) throw erro('O agendador desta instalação roda na VPS.');
     // Com webhook o getUpdates não funciona: o app para de escutar.
     telegram.parar();
     try {
@@ -376,7 +378,9 @@ function criarNuvem({ arquivo, telegram, tokenControle = () => null, tokenPrevia
     login = await publicar.logado(() => {});
   });
 
-  const publicarAgora = () => comecar('publicar', async (log) => {
+  const publicarAgora = () => {
+    if (local) throw erro('O agendador desta instalação roda na VPS.');
+    return comecar('publicar', async (log) => {
     // O publicar devolve o que mudou (endereço, segredos, marca) e este arquivo grava.
     const feito = await publicar.publicar({ nuvem: config, tokens: { controle: tokenControle(), previas: tokenPrevias() }, log });
     Object.assign(config, feito);
@@ -387,7 +391,8 @@ function criarNuvem({ arquivo, telegram, tokenControle = () => null, tokenPrevia
     await ligar();
     if (config.erro) throw new Error(config.erro);
     log('Tudo certo: o ✅ Postado e o lembrete já funcionam com o PC desligado.\n');
-  });
+    });
+  };
 
   async function verificarLogin() {
     login = await publicar.logado(() => {});
