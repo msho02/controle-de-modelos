@@ -180,11 +180,13 @@ async function abrirCodexImagem({ signal, prazo = 5 * 60_000, aoEvento, somenteI
     if (!concluidas.length) {
       const motivoFalha = r.imagens.find((i) => i.failure)?.failure;
       const status = /^IMAGE_(MODERATION_BLOCKED|USAGE_LIMIT)$/.test(r.texto.trim()) ? r.texto : '';
+      if (!r.imagemIniciada && !r.imagens.length) {
+        const explicacao = r.texto.trim().replace(/\s+/g, ' ').slice(0, 400);
+        throw falha('O Codex encerrou a resposta sem chamar a ferramenta de imagem. O quadro não foi gerado.'
+          + (explicacao ? ' Resposta do Codex: ' + explicacao : ' O Codex não informou o motivo.'));
+      }
       const motivo = r.erroImagem || classificarErro([r.erro, JSON.stringify(motivoFalha), status, r.texto].filter(Boolean).join(' '));
       if (motivo) throw falha(motivo);
-      if (!r.imagemIniciada && !r.imagens.length) {
-        throw falha('O Codex encerrou a resposta sem chamar a ferramenta de imagem. O quadro não foi gerado.');
-      }
       if (motivoFalha) throw falha('A ferramenta de imagem falhou no Codex. O quadro não foi gerado.');
       throw falha('O Codex não devolveu uma foto. Tente gerar este quadro novamente.');
     }
