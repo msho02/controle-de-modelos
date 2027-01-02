@@ -1308,7 +1308,7 @@
 <script src="/gpt-image.js?v=4"></script>
 <script src="/chart.umd.min.js"></script>
 <script src="/muse-metricas.js?v=3"></script>
-<script src="/muse.js?v=5"></script>
+<script src="/muse.js?v=6"></script>
 <script src="/triagem.js"></script>
 <script src="/vip.js"></script>
 <script src="/letras-vip.js"></script>
@@ -2994,9 +2994,9 @@ function destinoDoLote(modeloId) {
 const guardarDestinoDoLote = (modeloId) => gravarLocal('destino-lote-' + (modeloId ?? 'todas'), estado.destinoFila);
 
 function paginaGerar() {
-  const entrada = ['realsnap', 'reaproveitar', 'gpt-image'].includes(estado.modoGerar) ? estado.modoGerar : 'realsnap';
+  const entrada = ['realsnap', 'reaproveitar', 'gpt-image', 'muse'].includes(estado.modoGerar) ? estado.modoGerar : 'realsnap';
   estado.modoGerar = entrada;
-  const principal = segmentado([['realsnap', 'RealSnap'], ['reaproveitar', 'Reaproveitar'], ['gpt-image', 'GPT Image']], entrada, (v) => {
+  const principal = segmentado([['realsnap', 'RealSnap'], ['reaproveitar', 'Reaproveitar'], ['gpt-image', 'GPT Image'], ['muse', 'Enviar ao MUSE']], entrada, (v) => {
     if (v === entrada) return;
     estado.modoGerar = v;
     gravarLocal('modoGerar', v);
@@ -3010,6 +3010,7 @@ function paginaGerar() {
     return el('div', { className: 'pilha' }, principal,
       el('div', { className: 'cartao pilha' }, el('h2', { textContent: 'Escolha a modelo' }), el('div', { className: 'chips' }, ...escolhas)));
   }
+  if (entrada === 'muse') return el('div', { className: 'pilha' }, principal, paginaMuse(modeloId));
   if (entrada === 'gpt-image') return paginaGptImage(principal, modeloId);
   if (entrada === 'realsnap') return paginaRealsnap(principal, modeloId);
   return paginaReaproveitar(principal, modeloId);
